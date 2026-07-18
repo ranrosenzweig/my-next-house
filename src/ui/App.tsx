@@ -1,0 +1,85 @@
+import { useEffect, useMemo, useState } from 'react';
+
+import { rankTowns } from '../core/score';
+import type { Town } from '../core/types';
+import { Results } from './Results';
+import { Settings } from './Settings';
+import { useConfig } from './useConfig';
+
+interface Dataset {
+  generated: string;
+  towns: Town[];
+}
+
+type Tab = 'results' | 'settings';
+
+export function App() {
+  const { config, setWeight, setTarget, setSearch, reset } = useConfig();
+  const [tab, setTab] = useState<Tab>('results');
+  const [data, setData] = useState<Dataset | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/data/towns.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then(setData)
+      .catch((e: Error) => setError(e.message));
+  }, []);
+
+  // Scoring runs here, in the browser, so a weight change re-ranks immediately.
+  const ranked = useMemo(
+    () => (data ? rankTowns(data.towns, config) : []),
+    [data, config],
+  );
+
+  return (
+    <div className="app">
+      <header className="masthead">
+        <div>
+          <h1>my-next-house</h1>
+          <div className="sub">
+            Town finder for NJ &amp; NY — ranked on your weights
+          </div>
+        </div>
+        {data && (
+          <div className="count">
+            {data.towns.length.toLocaleString()} towns · data{' '}
+            {new Date(data.generated).toLocaleDateString()}
+          </div>
+        )}
+      </header>
+
+      <nav className="tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'results'} onClick={() => setTab('results')}>
+          Results
+        </button>
+        <button role="tab" aria-selected={tab === 'settings'} onClick={() => setTab('settings')}>
+          Settings
+        </button>
+      </nav>
+
+      {error && (
+        <div className="panel">
+          <div className="empty">
+            Could not load <code>/data/towns.json</code> — {error}.
+            <br />
+            Run <code>npm run pipeline</code> to build it.
+          </div>
+        </div>
+      )}
+
+      {!error && !data && (
+        <div className="panel">
+          <div className="empty">Loading towns…</div>
+        </div>
+      )}
+
+      {data && tab === 'results' && (
+        <Results towns={ranked} config={config} onWeight={setWeight} />
+      )}
+      {data && tab === 'settings' && (
+        <Settings config={config} onTarget={setTarget} onSearch={setSearch} onReset={reset} />
+      )}
+    </div>
+  );
+}

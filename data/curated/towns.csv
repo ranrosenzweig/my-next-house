@@ -1,0 +1,25 @@
+# Hand-curated factors that have no reliable API.
+#
+# jewish_community  percent of population; midpoint of the range given in the
+#                   source research (Berman Jewish DataBank / MetroWest study).
+#                   This factor CANNOT be auto-discovered -- the OpenStreetMap
+#                   synagogue-density proxy was tested and ranks towns backwards.
+# school_quality    letter grade on a 4.3 scale (A+=4.3, A=4.0, A-=3.7, B+=3.3).
+#                   To be replaced by NJ DOE / NYSED report-card data.
+# commute_minutes   door-to-door to Midtown, including drive time to a station.
+# median_home_price to be replaced by Zillow ZHVI.
+#
+# Towns absent from this file still appear in results, scored on whatever
+# factors are known, and are flagged as low-coverage rather than guessed at.
+town,state,school_quality,jewish_community,commute_minutes,median_home_price,healthcare_index,notes
+Livingston,NJ,4.3,43.0,50,1200000,9.5,Cooperman Barnabas MC in-town (#1 NJ); Bergen/Essex border
+Princeton,NJ,4.3,12.5,75,1500000,9.0,Penn Medicine Princeton MC (#1 NJ outpatient)
+Summit,NJ,4.3,12.5,40,1400000,9.6,Overlook MC in-town (#1 NJ patient satisfaction)
+Tenafly,NJ,4.3,22.5,40,1000000,9.3,Hackensack Univ. MC nearby (#5 NJ); Bergen Co. rank #4
+West Orange,NJ,4.0,17.5,48,640000,9.1,Cooperman Barnabas adjacent; Kessler Rehab (top US)
+Ridgewood,NJ,4.3,11.0,45,980000,9.2,Valley Hospital in-town (Healthgrades award)
+Montclair,NJ,4.0,6.5,38,870000,8.3,Clara Maass MC nearby; Cooperman Barnabas ~6 mi
+Hoboken,NJ,3.3,4.0,15,850000,8.5,Hoboken Univ. MC on-site; PATH to NYC hospitals <20 min
+Jersey City,NJ,3.3,3.0,20,623000,7.8,Jersey City MC (RWJBarnabas); Hudson Co. ~17 NJ
+Tarrytown,NY,3.3,8.5,40,685000,9.0,Phelps Hospital in-town (Northwell); Westchester rank #7
+Nyack,NY,4.0,7.5,50,690000,8.6,Montefiore Nyack Hospital in-town; Rockland Co. rank #4 NY

@@ -1,0 +1,112 @@
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { useEffect, useMemo, useRef } from 'react';
+
+import type { ScoredTown } from '../core/types';
+
+/**
+ * Score is a magnitude, so it takes a sequential single-hue ramp, light to
+ * dark -- steps from the reference blue ramp. The lightest steps are skipped:
+ * on a basemap a near-surface fill disappears rather than reading as "low".
+ */
+const RAMP = ['#9ec5f4', '#5598e7', '#2a78d6', '#1c5cab', '#0d366b'] as const;
+
+const bucket = (score: number): number =>
+  Math.min(RAMP.length - 1, Math.max(0, Math.floor((score / 10) * RAMP.length)));
+
+/** Light and dark basemaps so the map is legible in both themes. */
+const TILES = {
+  light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+} as const;
+
+const ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+
+function prefersDark(): boolean {
+  const stamped = document.documentElement.dataset.theme;
+  if (stamped === 'dark') return true;
+  if (stamped === 'light') return false;
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+}
+
+interface Props {
+  towns: ScoredTown[];
+}
+
+export function TownMap({ towns }: Props) {
+  const holder = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map | null>(null);
+  const layer = useRef<L.LayerGroup | null>(null);
+
+  const plottable = useMemo(
+    () => towns.filter((t) => t.lat !== null && t.lon !== null && t.score !== null),
+    [towns],
+  );
+
+  useEffect(() => {
+    if (!holder.current || map.current) return;
+    const dark = prefersDark();
+    map.current = L.map(holder.current, { scrollWheelZoom: false }).setView([40.85, -74.15], 9);
+    L.tileLayer(dark ? TILES.dark : TILES.light, { attribution: ATTRIBUTION, maxZoom: 18 }).addTo(
+      map.current,
+    );
+    layer.current = L.layerGroup().addTo(map.current);
+    return () => {
+      map.current?.remove();
+      map.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!map.current || !layer.current) return;
+    layer.current.clearLayers();
+
+    for (const town of plottable) {
+      const score = town.score!;
+      L.circleMarker([town.lat!, town.lon!], {
+        radius: 7,
+        // Fill carries the score; radius is constant so magnitude is not
+        // encoded twice. The ring keeps overlapping markers separable.
+        fillColor: RAMP[bucket(score)],
+        fillOpacity: 0.9,
+        color: '#fcfcfb',
+        weight: 2,
+      })
+        .bindTooltip(
+          `<strong>${town.town}</strong> <span style="opacity:.6">${town.state}</span><br>` +
+            `Score ${score.toFixed(2)} · coverage ${Math.round(town.coverage * 100)}%`,
+          { direction: 'top', offset: [0, -6] },
+        )
+        .addTo(layer.current);
+    }
+
+    if (plottable.length > 0) {
+      const bounds = L.latLngBounds(plottable.map((t) => [t.lat!, t.lon!] as [number, number]));
+      map.current.fitBounds(bounds, { padding: [36, 36], maxZoom: 11 });
+    }
+  }, [plottable]);
+
+  return (
+    <div className="map-block">
+      <div ref={holder} className="map" role="region" aria-label="Map of ranked towns" />
+      <div className="map-legend">
+        <span className="legend-label">Score</span>
+        <span className="legend-scale" aria-hidden="true">
+          {RAMP.map((hex) => (
+            <span key={hex} style={{ background: hex }} />
+          ))}
+        </span>
+        <span className="legend-ends">
+          <span>0</span>
+          <span>10</span>
+        </span>
+        <span className="spacer" />
+        <span className="count">
+          {plottable.length} of {towns.length} shown
+          {plottable.length < towns.length && ' — the rest have no score yet'}
+        </span>
+      </div>
+    </div>
+  );
+}
