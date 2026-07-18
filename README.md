@@ -50,15 +50,85 @@ Census key stays in Node and never reaches the bundle.
 | Insured rate | Census ACS S2701 | measured |
 | Map coordinates | Census TIGERweb centroids | measured — 100% |
 | Home price | Zillow ZHVI research CSVs | measured — 55% |
-| Schools | NJ DOE / NYSED report cards | **curated — pending** |
+| Schools | EDFacts assessments SY2017-18 | measured — 99% |
+| Commute — train | GTFS (NJT, Metro-North, LIRR, PATH) | measured — 100% |
+| Commute — bus | GTFS (NJ Transit only) | measured — NJ-focused |
+| Commute — car | distance estimate, not routed | **estimate** |
 | Jewish community | Berman Jewish DataBank | **curated — no API exists** |
-| Commute | NJ Transit + MTA GTFS | **curated — pending** |
 | Healthcare | CMS Care Compare + RWJF rankings | **curated — pending** |
 
 ZHVI is Zillow's published **market research**, not listing data — free bulk CSVs
 with none of the restrictions their site terms place on scraping. It covers
 larger municipalities, hence 55%. Where ZHVI has no match, the curated seed
 price is used as a fallback.
+
+### Why schools use SY2017-18
+
+EDFacts publishes SY2015-16, 2016-17, 2017-18, and 2020-21; the years between
+and after are not available in this form. SY2020-21 is newer but testing that
+year had wildly uneven participation across districts, which biases
+cross-district comparison in ways that cannot be corrected. SY2017-18 is the
+last pre-COVID year, and relative standing between districts is stable over
+time — which is what a *ranking* needs.
+
+Two joins make this work, both verified before being relied on:
+
+1. **Town centroid → school district**, by TIGERweb point-in-polygon (unified,
+   then elementary, then secondary). 100% of towns resolve.
+2. **District → proficiency**, by NCES `LEAID`. TIGERweb's district `GEOID` *is*
+   the LEAID.
+
+About 21% of EDFacts values are privacy-suppressed bands (`"55-59"`) rather than
+exact numbers. A band is read as its midpoint; a bound (`GE50`) at its edge;
+anything unparseable stays null rather than becoming a zero.
+
+### Why commute is modelled from GTFS, not Census
+
+Census ACS publishes a mean travel-time-to-work per town, which is free and
+complete — and wrong for this purpose. It measures commute to *anywhere*, so
+towns whose residents work locally look fast. Validated against the researched
+NYC times in the source spreadsheet it correlated at **−0.656**: it ranked
+Princeton the fastest town (actually 75 min to NYC) and Hoboken second-slowest
+(actually 15). It inverts the thing being measured.
+
+The GTFS model instead takes scheduled time from a stop to a Manhattan terminal,
+plus an estimated access leg to reach that stop, and picks the stop minimising
+the *total* — a farther station on a faster line often wins.
+
+### Commute modes
+
+Train, bus, and car are stored separately; the mode toggles on the results page
+choose which count, and the factor scores the **fastest** of those selected.
+Confidence differs sharply, so the toggles show provenance:
+
+| Mode | Source | Correlation vs researched | Mean error |
+|---|---|---|---|
+| Train | GTFS schedules | **0.928** | 5.4 min |
+| Bus | GTFS, NJ Transit only | 0.751 | 11.5 min |
+| Car | distance estimate | 0.917 | 17.8 min |
+| Train + bus | | **0.931** | 5.5 min |
+
+Bus is weakest because NJ Transit is the only operator publishing usable GTFS —
+the MTA Bus Company feed returns 403, and Westchester Bee-Line and Rockland
+Coach publish none. Towns those operators serve, such as Nyack, therefore show
+an overstated bus figure. Car is an estimate throughout: no free routing engine
+permits 1,850 bulk requests, so it is distance-based with a congestion factor
+calibrated against OSRM free-flow samples.
+
+Known limits:
+
+- The **access leg** (5 min + 1.5 min/km) is an estimate, and the softest part.
+- **Secaucus transfers are not modelled**, only Hoboken ones, which overstates
+  Bergen County Line towns — Ridgewood models at 54 min against a researched 45.
+- Straight-line distance ignores the **Hudson**, which routed Bergen County
+  towns to Metro-North stations across the river; Tenafly, which has no rail
+  station at all, came out at 32 min "by train". A cross-river access leg is now
+  charged a 25 min detour, since there is no crossing between the GWB and the
+  Tappan Zee.
+- Manhattan terminals sit in the stop list at zero minutes, which let distant
+  towns claim a transit commute that was really **driving to Port Authority** —
+  Scarsdale scored a 52 min "bus". Boarding at a terminal now requires being
+  within walking distance of it.
 
 Curated values live in [`data/curated/towns.csv`](data/curated/towns.csv) and
 cover 11 seed towns. Everything else is scored on measured factors alone and

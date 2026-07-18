@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { composite, normalize, percentileRank, rankTowns } from '../src/core/score';
+import { applyCommuteModes, composite, normalize, percentileRank, rankTowns } from '../src/core/score';
 import type { AppConfig, Factors, Town } from '../src/core/types';
 
 const hi = (weight: number): Factors[string] =>
@@ -45,7 +45,7 @@ describe('normalize', () => {
 describe('composite', () => {
   const towns = (vals: (number | null)[][]): Town[] =>
     vals.map((v, i) => ({
-      geoid: `34000${i}`, town: `t${i}`, state: 'NJ' as const,
+      geoid: `34000${i}`, town: `t${i}`, state: 'NJ' as const, county: null,
       lat: null, lon: null, values: { a: v[0]!, b: v[1]! },
     }));
 
@@ -60,6 +60,40 @@ describe('composite', () => {
     const out = composite(towns([[1, 1], [2, null]]), { a: hi(1), b: hi(3) }, 0.6);
     expect(out[0]!.ranked).toBe(true);
     expect(out[1]!.ranked).toBe(false); // 25% coverage
+  });
+});
+
+describe('applyCommuteModes', () => {
+  const town = (values: Record<string, number | null>): Town => ({
+    geoid: '3400001', town: 'T', state: 'NJ', county: null, lat: null, lon: null, values,
+  });
+
+  const modes = { commute_train: 47, commute_bus: 62, commute_car: 55 };
+
+  it('scores the single selected mode', () => {
+    const [t] = applyCommuteModes([town(modes)], ['bus']);
+    expect(t!.values.commute_minutes).toBe(62);
+  });
+
+  it('takes the fastest when several modes are selected', () => {
+    const [t] = applyCommuteModes([town(modes)], ['train', 'bus', 'car']);
+    expect(t!.values.commute_minutes).toBe(47);
+  });
+
+  it('skips modes with no data rather than treating them as instant', () => {
+    // NJ Transit is the only public bus feed, so NY towns have no bus figure.
+    const [t] = applyCommuteModes([town({ ...modes, commute_bus: null })], ['bus', 'car']);
+    expect(t!.values.commute_minutes).toBe(55);
+  });
+
+  it('yields null when no selected mode has data', () => {
+    const [t] = applyCommuteModes([town({ commute_train: 40, commute_bus: null })], ['bus']);
+    expect(t!.values.commute_minutes).toBeNull();
+  });
+
+  it('leaves the other factor values untouched', () => {
+    const [t] = applyCommuteModes([town({ ...modes, school_quality: 77 })], ['train']);
+    expect(t!.values.school_quality).toBe(77);
   });
 });
 
@@ -86,6 +120,7 @@ const GROUND_TRUTH: Town[] = (
   geoid: `ground-truth-${i}`,
   town,
   state,
+  county: null,
   lat: null,
   lon: null,
   values: {
@@ -100,7 +135,10 @@ const GROUND_TRUTH: Town[] = (
 }));
 
 const CONFIG: AppConfig = {
-  search: { minPopulation: 5_000, maxCommuteMinutes: 75, maxHomePrice: 1_500_000, minCoverage: 0.6 },
+  search: {
+    minPopulation: 5_000, maxCommuteMinutes: 75, maxHomePrice: 1_500_000,
+    minCoverage: 0.6, commuteModes: ['train'],
+  },
   factors: {
     school_quality: { mode: 'higher_better', weight: 3, label: 'Schools', source: 'nj doe' },
     jewish_community: { mode: 'higher_better', weight: 3, label: 'Jewish community', source: 'curated' },

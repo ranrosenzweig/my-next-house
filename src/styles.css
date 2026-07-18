@@ -140,41 +140,118 @@ nav.tabs button[aria-selected='true'] { color: var(--text-primary); border-botto
 .count { color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* --- results table -------------------------------------------------------- */
+/* overflow-x is a fallback for very narrow viewports, not the normal case:
+   the column budget below is set so the table fits without it on a laptop. */
 .table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 8px 10px; white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { text-align: left; padding: 7px 6px; white-space: nowrap; overflow: hidden; }
 thead th {
-  font-size: 12px; font-weight: 600; color: var(--text-muted);
-  text-transform: uppercase; letter-spacing: 0.04em;
+  font-size: 11px; font-weight: 600; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: 0.03em;
   border-bottom: 1px solid var(--baseline);
   cursor: pointer; user-select: none;
 }
+
+/* Fixed layout needs an explicit budget. Text columns may wrap; numbers may not. */
+col.c-rank { width: 30px; }
+col.c-town { width: 15%; }
+col.c-county { width: 9%; }
+col.c-score { width: 13%; }
+col.c-factor { width: auto; }
+col.c-cov { width: 52px; }
+td.town-cell, td.county-cell { white-space: normal; word-break: break-word; }
 thead th.numeric, td.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+thead th:hover { color: var(--text-secondary); }
+.sort-caret { margin-left: 5px; font-size: 9px; opacity: 0; }
+thead th:hover .sort-caret { opacity: 0.45; }
+.sort-caret.on { opacity: 1; color: var(--meter); }
+
 tbody tr { border-bottom: 1px solid var(--gridline); }
 tbody tr:hover { background: var(--accent-wash); }
 tbody tr.unranked td { color: var(--text-muted); }
 td.town-cell { font-weight: 600; }
 td .state-tag { color: var(--text-muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
+.county-cell { color: var(--text-secondary); font-weight: 400; }
 .rank-col { color: var(--text-muted); font-variant-numeric: tabular-nums; width: 34px; }
+
+/* Curated towns carry research notes; a dotted underline marks them as hoverable. */
+.has-note { border-bottom: 1px dotted var(--text-muted); cursor: help; position: relative; }
+.note-pop {
+  display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 20;
+  background: var(--surface); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 7px;
+  padding: 7px 10px; font-size: 12px; font-weight: 400; line-height: 1.45;
+  width: 320px; white-space: normal;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.13);
+}
+.has-note:hover .note-pop { display: block; }
+
+/* Value over a bar of its normalized strength -- same 0-10 scale in every
+   column, so unlike units stay comparable. Thin and recessive: the number is
+   the datum, the bar is the glance. */
+.factor-cell { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.factor-value { font-variant-numeric: tabular-nums; font-size: 13px; }
+.factor-bar {
+  display: block; width: 100%; height: 3px;
+  background: var(--gridline); border-radius: 2px; overflow: hidden;
+}
+.factor-bar-fill { display: block; height: 100%; background: var(--meter); border-radius: 2px; opacity: 0.75; }
+tbody tr:hover .factor-bar-fill { opacity: 1; }
 
 /* Score meter: one hue. Length carries the magnitude -- coloring by value too
    would encode the same thing twice. */
-.meter { display: flex; align-items: center; gap: 9px; }
+.meter { display: flex; align-items: center; gap: 7px; }
 .meter-track {
-  position: relative; width: 96px; height: 8px;
-  background: var(--gridline); border-radius: 4px; overflow: hidden; flex: none;
+  position: relative; flex: 1; min-width: 28px; height: 7px;
+  background: var(--gridline); border-radius: 4px; overflow: hidden;
 }
 .meter-fill { position: absolute; inset: 0 auto 0 0; background: var(--meter); border-radius: 4px; }
-.meter-value { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 34px; }
+.meter-value { font-variant-numeric: tabular-nums; font-weight: 600; flex: none; }
 
 /* Coverage never rides on color alone -- the glyph and the number carry it. */
-.coverage { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
-.coverage .dot { font-size: 11px; line-height: 1; }
+.coverage { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.coverage .dot { font-size: 10px; line-height: 1; }
 .coverage.full .dot { color: var(--good); }
 .coverage.partial .dot { color: var(--warning); }
 
 .empty { padding: 40px 12px; text-align: center; color: var(--text-secondary); }
 .note { color: var(--text-secondary); font-size: 13px; margin: 12px 2px 0; }
+
+/* Towns below the coverage floor are omitted, so say so rather than
+   silently showing a short list. */
+.hidden-note {
+  margin: 0 0 12px; padding: 8px 11px; font-size: 13px;
+  color: var(--text-secondary); background: var(--accent-wash);
+  border-radius: 7px;
+}
+.hidden-note strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+button.linky {
+  font: inherit; background: none; border: 0; padding: 0; cursor: pointer;
+  color: var(--meter); text-decoration: underline; text-underline-offset: 2px;
+}
+
+/* --- pagination ----------------------------------------------------------- */
+.page-size { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+.page-size select {
+  font: inherit; padding: 5px 7px; border-radius: 7px;
+  background: var(--surface); color: var(--text-primary);
+  border: 1px solid var(--baseline); font-variant-numeric: tabular-nums;
+}
+
+.pager {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--gridline);
+  font-size: 13px; color: var(--text-secondary);
+}
+.pager-range, .pager-count { font-variant-numeric: tabular-nums; }
+.pager-count { padding: 0 6px; color: var(--text-primary); }
+.pager button {
+  font: inherit; cursor: pointer; min-width: 30px; padding: 4px 9px;
+  border: 1px solid var(--baseline); border-radius: 7px;
+  background: var(--surface); color: var(--text-primary);
+}
+.pager button:hover:not(:disabled) { background: var(--accent-wash); border-color: var(--meter); }
+.pager button:disabled { opacity: 0.35; cursor: default; }
 
 /* --- settings ------------------------------------------------------------- */
 .settings-grid { display: grid; gap: 18px; }
@@ -185,6 +262,22 @@ td .state-tag { color: var(--text-muted); font-weight: 400; font-size: 12px; mar
 .factor-row input[type='range'] { width: 100%; accent-color: var(--meter); }
 .factor-row .weight-out { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
 .factor-row .share { color: var(--text-muted); font-size: 12px; font-weight: 400; }
+
+/* Commute-mode toggles, sitting under the commute weight slider. */
+.mode-row {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin: 6px 0 2px; padding-left: 8px;
+}
+.mode-chip {
+  font: inherit; font-size: 12px; cursor: pointer;
+  padding: 3px 11px; border-radius: 999px;
+  border: 1px solid var(--baseline); background: var(--surface); color: var(--text-secondary);
+}
+.mode-chip:hover { border-color: var(--meter); color: var(--text-primary); }
+.mode-chip.on {
+  background: var(--meter); border-color: var(--meter); color: #fff; font-weight: 600;
+}
+.mode-hint { font-size: 12px; color: var(--text-muted); margin-left: 2px; }
 
 fieldset { border: 0; padding: 0; margin: 0; }
 legend { font-weight: 600; padding: 0; margin-bottom: 10px; }

@@ -6,7 +6,7 @@
 #                   synagogue-density proxy was tested and ranks towns backwards.
 # school_quality    letter grade on a 4.3 scale (A+=4.3, A=4.0, A-=3.7, B+=3.3).
 #                   To be replaced by NJ DOE / NYSED report-card data.
-# commute_minutes   door-to-door to Midtown, including drive time to a station.
+# commute_minutes   FALLBACK ONLY. The GTFS rail model supersedes these.
 # median_home_price FALLBACK ONLY. Measured Zillow ZHVI supersedes these values
 #                   wherever it has a match (~55% of towns); the numbers below
 #                   are kept only for towns ZHVI does not cover.

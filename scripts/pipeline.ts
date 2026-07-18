@@ -12,6 +12,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { Measure, Town } from '../src/core/types';
+import { fetchCommuteMinutes } from './commute';
+import { parseCsv, splitRow } from './csv';
+import { fetchSchoolQuality } from './schools';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, 'data', 'cache');
@@ -196,6 +199,8 @@ interface ZhviIndex {
   byCounty: Map<string, number>;
   /** `name|state` -- safe only when the name is unique on both sides. */
   byName: Map<string, number>;
+  /** `name|state` -> county, to fill in NY, whose Census NAME omits it. */
+  countyByName: Map<string, string>;
   asOf: string;
 }
 
@@ -218,6 +223,7 @@ async function fetchZhvi(): Promise<ZhviIndex> {
 
   const byCounty = new Map<string, number>();
   const byName = new Map<string, number>();
+  const countyByName = new Map<string, string>();
   let asOf = '';
 
   for (const line of lines.slice(1)) {
@@ -237,11 +243,13 @@ async function fetchZhvi(): Promise<ZhviIndex> {
     if (value === null || !Number.isFinite(value)) continue;
 
     const name = row[col.name]!;
-    byCounty.set(`${name}|${state}|${row[col.county]}`, value);
+    const county = row[col.county] ?? '';
+    byCounty.set(`${name}|${state}|${county}`, value);
     byName.set(`${name}|${state}`, value);
+    if (county) countyByName.set(`${name}|${state}`, county);
   }
 
-  return { byCounty, byName, asOf };
+  return { byCounty, byName, countyByName, asOf };
 }
 
 /**
@@ -262,33 +270,6 @@ function lookupZhvi(
   }
   if (ambiguousNames.has(`${town.town}|${town.state}`)) return null;
   return zhvi.byName.get(`${town.town}|${town.state}`) ?? null;
-}
-
-/** Minimal quote-aware CSV reader -- the curated file is hand-edited. */
-function parseCsv(text: string): Record<string, string>[] {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#'));
-  const header = splitRow(lines[0]!);
-  return lines.slice(1).map((line) => {
-    const cells = splitRow(line);
-    return Object.fromEntries(header.map((h, i) => [h, cells[i] ?? '']));
-  });
-}
-
-function splitRow(line: string): string[] {
-  const out: string[] = [];
-  let cur = '';
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]!;
-    if (ch === '"') {
-      if (quoted && line[i + 1] === '"') { cur += '"'; i++; } else quoted = !quoted;
-    } else if (ch === ',' && !quoted) {
-      out.push(cur.trim());
-      cur = '';
-    } else cur += ch;
-  }
-  out.push(cur.trim());
-  return out;
 }
 
 const CURATED_NUMERIC = [
@@ -361,6 +342,15 @@ async function main() {
     if (geoid) seedByGeoid.set(geoid, seed);
   }
 
+  // Schools and commute both need centroids, so they run after the join.
+  const located = census.map((c) => ({
+    geoid: c.geoid,
+    lat: centroids.get(c.geoid)?.lat ?? null,
+    lon: centroids.get(c.geoid)?.lon ?? null,
+  }));
+  const schools = await fetchSchoolQuality(located);
+  const commute = await fetchCommuteMinutes(located);
+
   let zhviHits = 0;
   const towns: Town[] = census.map((row) => {
     const seed = seedByGeoid.get(row.geoid);
@@ -379,10 +369,25 @@ async function main() {
       zhviHits++;
     }
 
+    // Likewise EDFacts supersedes the curated letter-grade stand-in.
+    const school = schools.byTown.get(row.geoid);
+    if (school !== undefined) values.school_quality = school;
+
+    // And the GTFS model supersedes the hand-entered commute times. Each mode
+    // is stored separately; which of them the score uses is a UI choice.
+    const modes = commute.byTown.get(row.geoid);
+    if (modes) {
+      values.commute_train = modes.train;
+      values.commute_bus = modes.bus;
+      values.commute_car = modes.car;
+    }
+
     return {
       geoid: row.geoid,
       town: row.town,
       state: row.state,
+      // NJ carries county in the Census NAME; NY does not, so ZHVI fills it in.
+      county: row.county ?? zhvi.countyByName.get(`${row.town}|${row.state}`) ?? null,
       lat: point?.lat ?? null,
       lon: point?.lon ?? null,
       values,
@@ -398,7 +403,13 @@ async function main() {
   console.log(`curated:   ${seedByGeoid.size}/${curated.length} seed rows resolved to a Census town`);
   console.log(`centroids: ${pctOf(towns.filter((t) => t.lat !== null).length, towns.length)} of towns mapped`);
   console.log(`zhvi:      ${pctOf(zhviHits, towns.length)} matched a home value (as of ${zhvi.asOf})`);
-  console.log(`coverage:  income ${pct(towns, 'household_income')}, insured ${pct(towns, 'insured_rate')}, price ${pct(towns, 'median_home_price')}`);
+  console.log(`schools:   ${pctOf(schools.districtsResolved, towns.length)} in a district, ` +
+    `${pctOf(schools.matchedEdfacts, towns.length)} with EDFacts scores (SY2017-18)`);
+  console.log(`commute:   ${commute.stationCount.train} rail stops, ${commute.stationCount.bus} bus stops`);
+  console.log(`coverage:  income ${pct(towns, 'household_income')}, insured ${pct(towns, 'insured_rate')}, ` +
+    `price ${pct(towns, 'median_home_price')}, schools ${pct(towns, 'school_quality')}`);
+  console.log(`           commute — train ${pct(towns, 'commute_train')}, ` +
+    `bus ${pct(towns, 'commute_bus')}, car ${pct(towns, 'commute_car')}`);
   for (const w of warnings) console.warn(`  WARN: ${w}`);
   console.log(`wrote      ${OUT}`);
 }

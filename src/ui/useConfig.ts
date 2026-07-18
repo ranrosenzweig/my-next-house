@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { DEFAULT_CONFIG } from '../core/defaultConfig';
-import type { AppConfig } from '../core/types';
+import type { AppConfig, CommuteMode } from '../core/types';
+import { COMMUTE_MODES } from '../core/types';
 
 const STORAGE_KEY = 'my-next-house/config/v1';
 
@@ -22,7 +23,12 @@ function hydrate(stored: string | null): AppConfig {
         factors[key] = { ...base, weight: spec.weight, target: spec.target };
       }
     }
-    return { search: { ...DEFAULT_CONFIG.search, ...saved.search }, factors };
+    const search = { ...DEFAULT_CONFIG.search, ...saved.search };
+    // Stored modes could be stale or empty; fall back rather than leave the
+    // commute factor unscoreable.
+    const modes = (search.commuteModes ?? []).filter((m) => COMMUTE_MODES.includes(m));
+    search.commuteModes = modes.length > 0 ? modes : DEFAULT_CONFIG.search.commuteModes;
+    return { search, factors };
   } catch {
     return DEFAULT_CONFIG;
   }
@@ -57,7 +63,11 @@ export function useConfig() {
     setConfig((c) => ({ ...c, search: { ...c.search, ...patch } }));
   }, []);
 
+  const setCommuteModes = useCallback((commuteModes: CommuteMode[]) => {
+    setConfig((c) => ({ ...c, search: { ...c.search, commuteModes } }));
+  }, []);
+
   const reset = useCallback(() => setConfig(DEFAULT_CONFIG), []);
 
-  return { config, setWeight, setTarget, setSearch, reset };
+  return { config, setWeight, setTarget, setSearch, setCommuteModes, reset };
 }

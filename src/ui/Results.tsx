@@ -1,37 +1,91 @@
 import { useMemo, useState } from 'react';
 
 import { formatFactor } from '../core/defaultConfig';
-import type { AppConfig, ScoredTown } from '../core/types';
+import type { AppConfig, CommuteMode, Measure, ScoredTown } from '../core/types';
 import { FactorWeights } from './FactorWeights';
 import { TownMap } from './TownMap';
 
-/** Rendering every one of ~1,850 towns costs more than it informs. */
-const DISPLAY_CAP = 200;
+const PAGE_SIZES = [10, 50, 100] as const;
+
+type SortKey = 'town' | 'county' | 'score' | 'coverage' | string;
 
 interface Props {
   towns: ScoredTown[];
   config: AppConfig;
   onWeight: (key: string, weight: number) => void;
+  onCommuteModes: (modes: CommuteMode[]) => void;
 }
 
-export function Results({ towns, config, onWeight }: Props) {
+export function Results({ towns, config, onWeight, onCommuteModes }: Props) {
   const [query, setQuery] = useState('');
   const [showUnranked, setShowUnranked] = useState(false);
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'score', desc: true });
+  const [pageSize, setPageSize] = useState<number>(50);
+  const [page, setPage] = useState(1);
   const factorKeys = Object.keys(config.factors);
+
+  /** Any change to the result set sends you back to the first page. */
+  const resetPage = () => setPage(1);
+
+  /**
+   * Rank is fixed to the score order, not the current sort. Sorting by price
+   * and seeing 1, 2, 3 would say nothing; seeing "#47" against a cheap town
+   * says where it actually stands.
+   */
+  const rankByGeoid = useMemo(() => {
+    const map = new Map<string, number>();
+    towns.filter((t) => t.ranked).forEach((t, i) => map.set(t.geoid, i + 1));
+    return map;
+  }, [towns]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return towns.filter(
-      (t) => (showUnranked || t.ranked) && (!q || t.town.toLowerCase().includes(q)),
+      (t) =>
+        (showUnranked || t.ranked) &&
+        (!q || t.town.toLowerCase().includes(q) || (t.county ?? '').toLowerCase().includes(q)),
     );
   }, [towns, query, showUnranked]);
 
-  const shown = filtered.slice(0, DISPLAY_CAP);
+  const sorted = useMemo(() => {
+    const dir = sort.desc ? -1 : 1;
+    const value = (t: ScoredTown): string | number | null => {
+      if (sort.key === 'town') return t.town;
+      if (sort.key === 'county') return t.county;
+      if (sort.key === 'score') return t.score;
+      if (sort.key === 'coverage') return t.coverage;
+      return t.values[sort.key] ?? null;
+    };
+    return [...filtered].sort((a, b) => {
+      const av = value(a);
+      const bv = value(b);
+      // Unknowns sort last regardless of direction -- a gap is not a low value.
+      if (av === null && bv === null) return 0;
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      if (typeof av === 'string' && typeof bv === 'string') return av.localeCompare(bv) * dir;
+      return ((av as number) - (bv as number)) * dir;
+    });
+  }, [filtered, sort]);
+
   const rankedCount = towns.filter((t) => t.ranked).length;
+  const hiddenCount = towns.length - rankedCount;
+
+  // Clamp on read: a filter that shrinks the results must not strand you on a
+  // page that no longer exists.
+  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const firstRow = (currentPage - 1) * pageSize;
+  const shown = sorted.slice(firstRow, firstRow + pageSize);
+
+  const toggleSort = (key: SortKey) => {
+    setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: true }));
+    resetPage();
+  };
 
   return (
     <>
-      <FactorWeights config={config} onWeight={onWeight} />
+      <FactorWeights config={config} onWeight={onWeight} onCommuteModes={onCommuteModes} />
 
       <div className="panel map-panel">
         <TownMap towns={filtered} />
@@ -41,24 +95,65 @@ export function Results({ towns, config, onWeight }: Props) {
         <div className="controls">
           <input
             type="search"
-            placeholder="Search towns…"
+            placeholder="Search town or county…"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              resetPage();
+            }}
             aria-label="Search towns"
           />
           <label>
             <input
               type="checkbox"
               checked={showUnranked}
-              onChange={(e) => setShowUnranked(e.target.checked)}
+              onChange={(e) => {
+                setShowUnranked(e.target.checked);
+                resetPage();
+              }}
             />
             Show low-coverage towns
           </label>
           <div className="spacer" />
+          <label className="page-size">
+            Rows
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                resetPage();
+              }}
+              aria-label="Results per page"
+            >
+              {PAGE_SIZES.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="count">
             {filtered.length.toLocaleString()} shown · {rankedCount.toLocaleString()} scored
           </div>
         </div>
+
+        {!showUnranked && hiddenCount > 0 && (
+          <p className="hidden-note">
+            <strong>{hiddenCount.toLocaleString()}</strong>
+            {` ${hiddenCount === 1 ? 'town is' : 'towns are'} hidden — thinner data than the ${Math.round(
+              config.search.minCoverage * 100,
+            )}% coverage floor. `}
+            <button
+              className="linky"
+              onClick={() => {
+                setShowUnranked(true);
+                resetPage();
+              }}
+            >
+              Show them
+            </button>
+          </p>
+        )}
 
         {shown.length === 0 ? (
           <div className="empty">
@@ -69,33 +164,64 @@ export function Results({ towns, config, onWeight }: Props) {
         ) : (
           <div className="table-wrap">
             <table>
+              <colgroup>
+                <col className="c-rank" />
+                <col className="c-town" />
+                <col className="c-county" />
+                <col className="c-score" />
+                {factorKeys.map((key) => (
+                  <col key={key} className="c-factor" />
+                ))}
+                <col className="c-cov" />
+              </colgroup>
               <thead>
                 <tr>
-                  <th className="rank-col" />
-                  <th>Town</th>
-                  <th>Score</th>
+                  <th className="rank-col" title="Rank by score">#</th>
+                  <Th label="Town" sortKey="town" sort={sort} onSort={toggleSort} />
+                  <Th label="County" sortKey="county" sort={sort} onSort={toggleSort} />
+                  <Th label="Score" sortKey="score" sort={sort} onSort={toggleSort} numeric />
                   {factorKeys.map((key) => (
-                    <th key={key} className="numeric">
-                      {config.factors[key]!.label}
-                    </th>
+                    <Th
+                      key={key}
+                      label={config.factors[key]!.short ?? config.factors[key]!.label}
+                      title={config.factors[key]!.label}
+                      sortKey={key}
+                      sort={sort}
+                      onSort={toggleSort}
+                      numeric
+                    />
                   ))}
-                  <th className="numeric">Coverage</th>
+                  <Th
+                    label="Cov."
+                    title="Share of factor weight actually measured"
+                    sortKey="coverage"
+                    sort={sort}
+                    onSort={toggleSort}
+                    numeric
+                  />
                 </tr>
               </thead>
               <tbody>
-                {shown.map((t, i) => (
+                {shown.map((t) => (
                   <tr key={t.geoid} className={t.ranked ? undefined : 'unranked'}>
-                    <td className="rank-col">{t.ranked ? i + 1 : '—'}</td>
+                    <td className="rank-col">{rankByGeoid.get(t.geoid) ?? '—'}</td>
                     <td className="town-cell">
-                      {t.town}
+                      <span className={t.notes ? 'has-note' : undefined}>
+                        {t.town}
+                        {t.notes && <span className="note-pop">{t.notes}</span>}
+                      </span>
                       <span className="state-tag">{t.state}</span>
                     </td>
+                    <td className="county-cell">{t.county?.replace(/ County$/, '') ?? '—'}</td>
                     <td>
                       <ScoreMeter score={t.score} />
                     </td>
                     {factorKeys.map((key) => (
                       <td key={key} className="numeric">
-                        {formatFactor(key, t.values[key] ?? null)}
+                        <FactorCell
+                          text={formatFactor(key, t.values[key] ?? null)}
+                          strength={t.normalized[key] ?? null}
+                        />
                       </td>
                     ))}
                     <td className="numeric">
@@ -108,14 +234,116 @@ export function Results({ towns, config, onWeight }: Props) {
           </div>
         )}
 
-        {filtered.length > DISPLAY_CAP && (
-          <p className="note">
-            Showing the top {DISPLAY_CAP} of {filtered.length.toLocaleString()}. Narrow the search
-            or tighten the filters in Settings.
-          </p>
+        {sorted.length > 0 && (
+          <Pager
+            page={currentPage}
+            totalPages={totalPages}
+            firstRow={firstRow}
+            shownRows={shown.length}
+            totalRows={sorted.length}
+            onPage={setPage}
+          />
         )}
       </div>
     </>
+  );
+}
+
+function Pager({
+  page,
+  totalPages,
+  firstRow,
+  shownRows,
+  totalRows,
+  onPage,
+}: {
+  page: number;
+  totalPages: number;
+  firstRow: number;
+  shownRows: number;
+  totalRows: number;
+  onPage: (page: number) => void;
+}) {
+  const atStart = page <= 1;
+  const atEnd = page >= totalPages;
+
+  return (
+    <nav className="pager" aria-label="Results pages">
+      <span className="pager-range">
+        {`${(firstRow + 1).toLocaleString()}–${(firstRow + shownRows).toLocaleString()} of ${totalRows.toLocaleString()}`}
+      </span>
+      <span className="spacer" />
+      {totalPages > 1 && (
+        <>
+          <button onClick={() => onPage(1)} disabled={atStart} aria-label="First page">
+            «
+          </button>
+          <button onClick={() => onPage(page - 1)} disabled={atStart} aria-label="Previous page">
+            ‹
+          </button>
+          <span className="pager-count">
+            {`Page ${page.toLocaleString()} of ${totalPages.toLocaleString()}`}
+          </span>
+          <button onClick={() => onPage(page + 1)} disabled={atEnd} aria-label="Next page">
+            ›
+          </button>
+          <button onClick={() => onPage(totalPages)} disabled={atEnd} aria-label="Last page">
+            »
+          </button>
+        </>
+      )}
+    </nav>
+  );
+}
+
+function Th({
+  label,
+  title,
+  sortKey,
+  sort,
+  onSort,
+  numeric,
+}: {
+  label: string;
+  title?: string;
+  sortKey: SortKey;
+  sort: { key: SortKey; desc: boolean };
+  onSort: (key: SortKey) => void;
+  numeric?: boolean;
+}) {
+  const active = sort.key === sortKey;
+  return (
+    <th
+      className={numeric ? 'numeric' : undefined}
+      title={title}
+      aria-sort={active ? (sort.desc ? 'descending' : 'ascending') : 'none'}
+      onClick={() => onSort(sortKey)}
+    >
+      {label}
+      <span className={`sort-caret${active ? ' on' : ''}`} aria-hidden="true">
+        {active ? (sort.desc ? '▾' : '▴') : '▾'}
+      </span>
+    </th>
+  );
+}
+
+/**
+ * Raw value plus a bar of its *normalized* strength.
+ *
+ * The bar reads the 0-10 percentile score the ranking actually uses, not the
+ * raw number scaled against an arbitrary maximum. That makes "$883k" and
+ * "42 min" comparable at a glance despite sharing no units.
+ */
+function FactorCell({ text, strength }: { text: string; strength: Measure }) {
+  return (
+    <div className="factor-cell">
+      <span className="factor-value">{text}</span>
+      <span className="factor-bar" aria-hidden="true">
+        {strength !== null && (
+          <span className="factor-bar-fill" style={{ width: `${Math.max(2, strength * 10)}%` }} />
+        )}
+      </span>
+    </div>
   );
 }
 
