@@ -1,0 +1,11 @@
+# Secrets
+.env
+
+# Cached API pulls and generated data -- regenerable via `npm run pipeline`
+data/cache/
+public/data/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo

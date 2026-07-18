@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+
+import { composite, normalize, percentileRank, rankTowns } from '../src/core/score';
+import type { AppConfig, Factors, Town } from '../src/core/types';
+
+const hi = (weight: number): Factors[string] =>
+  ({ mode: 'higher_better', weight, label: '', source: '' });
+
+describe('percentileRank', () => {
+  it('matches pandas rank(pct=True): rank / count', () => {
+    expect(percentileRank([1, 2, 3])).toEqual([1 / 3, 2 / 3, 1]);
+  });
+
+  it('averages tied ranks', () => {
+    expect(percentileRank([5, 5, 9])).toEqual([0.5, 0.5, 1]);
+  });
+
+  it('passes nulls through without consuming a rank slot', () => {
+    expect(percentileRank([1, null, 3])).toEqual([0.5, null, 1]);
+  });
+});
+
+describe('normalize', () => {
+  it('orders higher_better ascending', () => {
+    const s = normalize([1, 2, 3], hi(1));
+    expect(s[0]!).toBeLessThan(s[1]!);
+    expect(s[1]!).toBeLessThan(s[2]!);
+  });
+
+  it('inverts lower_better', () => {
+    const s = normalize([1, 2, 3], { mode: 'lower_better', weight: 1, label: '', source: '' });
+    expect(s[0]!).toBeGreaterThan(s[2]!);
+  });
+
+  it('favors closest to target, not cheapest', () => {
+    // A $400k town must not beat a $1M town when the budget target is $1M.
+    const s = normalize([400_000, 1_000_000, 1_600_000], {
+      mode: 'target', target: 1_000_000, weight: 1, label: '', source: '',
+    });
+    expect(s[1]!).toBeGreaterThan(s[0]!);
+    expect(s[1]!).toBeGreaterThan(s[2]!);
+  });
+});
+
+describe('composite', () => {
+  const towns = (vals: (number | null)[][]): Town[] =>
+    vals.map((v, i) => ({
+      geoid: `34000${i}`, town: `t${i}`, state: 'NJ' as const,
+      lat: null, lon: null, values: { a: v[0]!, b: v[1]! },
+    }));
+
+  it('renormalizes around a missing factor instead of scoring it zero', () => {
+    const out = composite(towns([[1, 1], [2, null], [3, 3]]), { a: hi(1), b: hi(1) }, 0.4);
+    expect(out[1]!.coverage).toBe(0.5);
+    // Scored on factor "a" alone: rank 2 of 3 -> 6.67.
+    expect(out[1]!.score).toBeCloseTo(6.67, 2);
+  });
+
+  it('flags a thin-coverage town as unranked', () => {
+    const out = composite(towns([[1, 1], [2, null]]), { a: hi(1), b: hi(3) }, 0.6);
+    expect(out[0]!.ranked).toBe(true);
+    expect(out[1]!.ranked).toBe(false); // 25% coverage
+  });
+});
+
+// --- Ground truth: parity with the validated Python implementation ------------
+// Values transcribed from the source spreadsheet; letter grades on a 4.3 scale,
+// Jewish-percentage ranges at their midpoints. The expected scores below are the
+// Python output, pinned so the rewrite is verified rather than assumed.
+
+const GROUND_TRUTH: Town[] = (
+  [
+    ['Livingston', 'NJ', 4.3, 43.0, 50, 1_200_000, 9.5, 230_000, 31_000],
+    ['Princeton', 'NJ', 4.3, 12.5, 75, 1_500_000, 9.0, 145_000, 30_000],
+    ['Summit', 'NJ', 4.3, 12.5, 40, 1_400_000, 9.6, 240_000, 22_000],
+    ['Tenafly', 'NJ', 4.3, 22.5, 40, 1_000_000, 9.3, 208_000, 15_000],
+    ['West Orange', 'NJ', 4.0, 17.5, 48, 640_000, 9.1, 131_000, 49_000],
+    ['Ridgewood', 'NJ', 4.3, 11.0, 45, 980_000, 9.2, 210_000, 25_000],
+    ['Montclair', 'NJ', 4.0, 6.5, 38, 870_000, 8.3, 140_000, 39_000],
+    ['Hoboken', 'NJ', 3.3, 4.0, 15, 850_000, 8.5, 130_000, 54_000],
+    ['Jersey City', 'NJ', 3.3, 3.0, 20, 623_000, 7.8, 95_000, 293_000],
+    ['Tarrytown', 'NY', 3.3, 8.5, 40, 685_000, 9.0, 124_000, 12_000],
+    ['Nyack', 'NY', 4.0, 7.5, 50, 690_000, 8.6, 90_000, 7_000],
+  ] as const
+).map(([town, state, school, jewish, commute, price, hc, income, pop], i) => ({
+  geoid: `ground-truth-${i}`,
+  town,
+  state,
+  lat: null,
+  lon: null,
+  values: {
+    school_quality: school,
+    jewish_community: jewish,
+    commute_minutes: commute,
+    median_home_price: price,
+    healthcare_index: hc,
+    household_income: income,
+    population: pop,
+  },
+}));
+
+const CONFIG: AppConfig = {
+  search: { minPopulation: 5_000, maxCommuteMinutes: 75, maxHomePrice: 1_500_000, minCoverage: 0.6 },
+  factors: {
+    school_quality: { mode: 'higher_better', weight: 3, label: 'Schools', source: 'nj doe' },
+    jewish_community: { mode: 'higher_better', weight: 3, label: 'Jewish community', source: 'curated' },
+    commute_minutes: { mode: 'lower_better', weight: 2, label: 'NYC commute', source: 'gtfs' },
+    median_home_price: { mode: 'target', target: 1_000_000, weight: 2, label: 'Home price', source: 'zhvi' },
+    healthcare_index: { mode: 'higher_better', weight: 1, label: 'Healthcare', source: 'composite' },
+    household_income: { mode: 'higher_better', weight: 0.5, label: 'Income', source: 'acs' },
+  },
+};
+
+describe('ground truth parity with the Python implementation', () => {
+  const ranked = rankTowns(GROUND_TRUTH, CONFIG);
+
+  it('reproduces the exact Python ranking order', () => {
+    expect(ranked.map((t) => t.town)).toEqual([
+      'Tenafly', 'Livingston', 'Ridgewood', 'Summit', 'West Orange',
+      'Montclair', 'Princeton', 'Hoboken', 'Tarrytown', 'Nyack', 'Jersey City',
+    ]);
+  });
+
+  it('reproduces the exact Python scores', () => {
+    const scores = Object.fromEntries(ranked.map((t) => [t.town, t.score]));
+    expect(scores).toEqual({
+      Tenafly: 8.06, Livingston: 7.11, Ridgewood: 6.6, Summit: 6.32,
+      'West Orange': 5.02, Montclair: 4.82, Princeton: 4.62, Hoboken: 4.03,
+      Tarrytown: 3.79, Nyack: 3.52, 'Jersey City': 2.61,
+    });
+  });
+
+  it('scores every ground-truth town at full coverage', () => {
+    expect(ranked.every((t) => t.coverage === 1 && t.ranked)).toBe(true);
+  });
+});
