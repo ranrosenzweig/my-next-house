@@ -16,6 +16,7 @@ import type { Town } from '../src/core/types';
 import { FactorWeights } from '../src/ui/FactorWeights';
 import { Results } from '../src/ui/Results';
 import { Settings } from '../src/ui/Settings';
+import { TownMap } from '../src/ui/TownMap';
 
 /**
  * Renders against the real pipeline output, not a fixture. That file is
@@ -149,6 +150,33 @@ describe('FactorWeights', () => {
   it('states each mode’s provenance rather than implying equal confidence', () => {
     expect(html).toContain('NJ Transit only'); // bus has no NY feed
     expect(html).toContain('estimated from distance'); // car is not routed
+  });
+});
+
+describeWithData('TownMap legend', () => {
+  // Effects never run under renderToString, so no Leaflet map is built here --
+  // but the legend is plain markup and renders, which is what regressed.
+  const html = renderToString(<TownMap towns={ranked} />);
+
+  it('brackets the colour ramp with its endpoints, in order', () => {
+    const label = html.indexOf('legend-label');
+    const zero = html.indexOf('>0<');
+    const scale = html.indexOf('legend-scale');
+    const ten = html.indexOf('>10<');
+    expect(label).toBeGreaterThan(-1);
+    // 0 must precede the ramp and 10 must follow it, or the scale reads wrong.
+    expect(zero).toBeGreaterThan(label);
+    expect(scale).toBeGreaterThan(zero);
+    expect(ten).toBeGreaterThan(scale);
+  });
+
+  it('renders one swatch per ramp step', () => {
+    const swatches = (html.match(/background:\s*#[0-9a-f]{6}/gi) ?? []).length;
+    expect(swatches).toBe(5);
+  });
+
+  it('says how many towns are actually plotted', () => {
+    expect(html).toMatch(/\d+ of \d+ shown/);
   });
 });
 

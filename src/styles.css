@@ -125,7 +125,8 @@ nav.tabs button[aria-selected='true'] { color: var(--text-primary); border-botto
 .legend-label { color: var(--text-muted); }
 .legend-scale { display: inline-flex; gap: 2px; }
 .legend-scale span { width: 22px; height: 9px; border-radius: 2px; }
-.legend-ends { display: inline-flex; gap: 42px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+/* Endpoints sit either side of the ramp; no fixed gap to keep in sync. */
+.legend-end { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .leaflet-tooltip { font: inherit; font-size: 12px; }
 
 /* --- controls row: filters sit in one row above the results ---------------- */
