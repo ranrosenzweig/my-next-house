@@ -91,20 +91,21 @@ export function TownMap({ towns }: Props) {
     <div className="map-block">
       <div ref={holder} className="map" role="region" aria-label="Map of ranked towns" />
       <div className="map-legend">
+        {/* The endpoints bracket the ramp, so the scale reads left to right. */}
         <span className="legend-label">Score</span>
+        <span className="legend-end">0</span>
         <span className="legend-scale" aria-hidden="true">
           {RAMP.map((hex) => (
             <span key={hex} style={{ background: hex }} />
           ))}
         </span>
-        <span className="legend-ends">
-          <span>0</span>
-          <span>10</span>
-        </span>
+        <span className="legend-end">10</span>
         <span className="spacer" />
+        {/* One template literal: adjacent JSX expressions get split by comment
+            markers in the server renderer, fragmenting the sentence. */}
         <span className="count">
-          {plottable.length} of {towns.length} shown
-          {plottable.length < towns.length && ' — the rest have no score yet'}
+          {`${plottable.length.toLocaleString()} of ${towns.length.toLocaleString()} shown` +
+            (plottable.length < towns.length ? ' — the rest have no score yet' : '')}
         </span>
       </div>
     </div>
