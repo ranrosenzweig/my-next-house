@@ -28,7 +28,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
     median_home_price: {
       mode: 'target', target: 1_000_000, weight: 2,
-      label: 'Home price', source: 'curated — Zillow ZHVI pending',
+      label: 'Home price', source: 'Zillow ZHVI — measured',
     },
     healthcare_index: {
       mode: 'higher_better', weight: 1,

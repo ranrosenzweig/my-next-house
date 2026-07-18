@@ -84,9 +84,21 @@ function cleanName(name: string): string {
   return (name.split(',')[0] ?? '').replace(/\s+(city|town|township|borough|village|CDP)$/i, '').trim();
 }
 
+/**
+ * Census NAME carries the county for NJ county subdivisions -- "Livingston
+ * township, Essex County, New Jersey" -- but not for NY places, which can
+ * straddle county lines. Returns null when it is not there to be had.
+ */
+function countyFromName(name: string): string | null {
+  const parts = name.split(',').map((p) => p.trim());
+  return parts.length >= 3 && parts[1]!.endsWith('County') ? parts[1]! : null;
+}
+
 interface CensusRow {
   geoid: string;
   town: string;
+  /** Present for NJ only; used to disambiguate duplicate town names. */
+  county: string | null;
   population: Measure;
   household_income: Measure;
   insured_rate: Measure;
@@ -116,6 +128,7 @@ async function fetchState(state: StateCode): Promise<CensusRow[]> {
       return {
         geoid,
         town: cleanName(row[0]!),
+        county: countyFromName(row[0]!),
         population: toNumber(row[1]),
         household_income: toNumber(row[2]),
         insured_rate: insuredByGeoid.get(geoid) ?? null,
@@ -168,6 +181,87 @@ async function fetchCentroids(state: StateCode): Promise<Map<string, { lat: numb
 
   writeFileSync(cached, JSON.stringify(Object.fromEntries(out)));
   return out;
+}
+
+// --- Home prices (Zillow ZHVI) ---------------------------------------------
+// Zillow publishes market research as free bulk CSVs. This is not listing data
+// and carries none of the scraping restrictions their site terms impose.
+
+const ZHVI_URL =
+  'https://files.zillowstatic.com/research/public_csvs/zhvi/' +
+  'City_zhvi_uc_sfrcondo_tier_0.33_0.67_sm_sa_month.csv';
+
+interface ZhviIndex {
+  /** `name|state|county` -- exact, used wherever the county is known. */
+  byCounty: Map<string, number>;
+  /** `name|state` -- safe only when the name is unique on both sides. */
+  byName: Map<string, number>;
+  asOf: string;
+}
+
+async function fetchZhvi(): Promise<ZhviIndex> {
+  mkdirSync(CACHE, { recursive: true });
+  const file = join(CACHE, 'zhvi_city.csv');
+  if (!existsSync(file)) {
+    const res = await fetch(ZHVI_URL, { headers: { 'User-Agent': 'my-next-house/0.1' } });
+    if (!res.ok) throw new Error(`ZHVI ${res.status}`);
+    writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  }
+
+  const lines = readFileSync(file, 'utf8').split(/\r?\n/).filter((l) => l.trim());
+  const header = splitRow(lines[0]!);
+  const col = {
+    name: header.indexOf('RegionName'),
+    state: header.indexOf('State'),
+    county: header.indexOf('CountyName'),
+  };
+
+  const byCounty = new Map<string, number>();
+  const byName = new Map<string, number>();
+  let asOf = '';
+
+  for (const line of lines.slice(1)) {
+    const row = splitRow(line);
+    const state = row[col.state];
+    if (state !== 'NJ' && state !== 'NY') continue;
+
+    // ZHVI trails by a month or two, and not every row ends on the same month.
+    let value: number | null = null;
+    for (let c = header.length - 1; c > col.county; c--) {
+      if (row[c]) {
+        value = Number(row[c]);
+        if (header[c]! > asOf) asOf = header[c]!;
+        break;
+      }
+    }
+    if (value === null || !Number.isFinite(value)) continue;
+
+    const name = row[col.name]!;
+    byCounty.set(`${name}|${state}|${row[col.county]}`, value);
+    byName.set(`${name}|${state}`, value);
+  }
+
+  return { byCounty, byName, asOf };
+}
+
+/**
+ * Look up a town's home value without ever guessing.
+ *
+ * Names repeat -- NJ has six Washington townships -- so a bare name match is
+ * only trusted when the name is unique on our side. Ambiguous names with no
+ * county to disambiguate return null rather than an arbitrary town's price.
+ */
+function lookupZhvi(
+  town: CensusRow & { state: StateCode },
+  zhvi: ZhviIndex,
+  ambiguousNames: Set<string>,
+): number | null {
+  if (town.county) {
+    const exact = zhvi.byCounty.get(`${town.town}|${town.state}|${town.county}`);
+    if (exact !== undefined) return exact;
+  }
+  if (ambiguousNames.has(`${town.town}|${town.state}`)) return null;
+  return zhvi.byName.get(`${town.town}|${town.state}`) ?? null;
 }
 
 /** Minimal quote-aware CSV reader -- the curated file is hand-edited. */
@@ -249,6 +343,16 @@ async function main() {
     for (const [geoid, point] of await fetchCentroids(state)) centroids.set(geoid, point);
   }
 
+  const zhvi = await fetchZhvi();
+
+  // Names that repeat within a state cannot be matched on name alone.
+  const nameCounts = new Map<string, number>();
+  for (const c of census) {
+    const k = `${c.town}|${c.state}`;
+    nameCounts.set(k, (nameCounts.get(k) ?? 0) + 1);
+  }
+  const ambiguousNames = new Set([...nameCounts].filter(([, n]) => n > 1).map(([k]) => k));
+
   const curated = parseCsv(readFileSync(CURATED, 'utf8'));
   const warnings: string[] = [];
   const seedByGeoid = new Map<string, Record<string, string>>();
@@ -257,6 +361,7 @@ async function main() {
     if (geoid) seedByGeoid.set(geoid, seed);
   }
 
+  let zhviHits = 0;
   const towns: Town[] = census.map((row) => {
     const seed = seedByGeoid.get(row.geoid);
     const point = centroids.get(row.geoid);
@@ -266,6 +371,14 @@ async function main() {
       insured_rate: row.insured_rate,
     };
     for (const key of CURATED_NUMERIC) values[key] = seed ? toNumber(seed[key]) : null;
+
+    // Measured ZHVI supersedes the curated seed, which was a placeholder for it.
+    const price = lookupZhvi(row, zhvi, ambiguousNames);
+    if (price !== null) {
+      values.median_home_price = price;
+      zhviHits++;
+    }
+
     return {
       geoid: row.geoid,
       town: row.town,
@@ -284,7 +397,8 @@ async function main() {
   console.log(`towns:     ${towns.length} (NJ ${njCount} / NY ${towns.length - njCount})`);
   console.log(`curated:   ${seedByGeoid.size}/${curated.length} seed rows resolved to a Census town`);
   console.log(`centroids: ${pctOf(towns.filter((t) => t.lat !== null).length, towns.length)} of towns mapped`);
-  console.log(`coverage:  income ${pct(towns, 'household_income')}, insured ${pct(towns, 'insured_rate')}`);
+  console.log(`zhvi:      ${pctOf(zhviHits, towns.length)} matched a home value (as of ${zhvi.asOf})`);
+  console.log(`coverage:  income ${pct(towns, 'household_income')}, insured ${pct(towns, 'insured_rate')}, price ${pct(towns, 'median_home_price')}`);
   for (const w of warnings) console.warn(`  WARN: ${w}`);
   console.log(`wrote      ${OUT}`);
 }

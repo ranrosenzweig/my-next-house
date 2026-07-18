@@ -48,12 +48,17 @@ Census key stays in Node and never reaches the bundle.
 |---|---|---|
 | Population, income | Census ACS B01003 / B19013 | measured |
 | Insured rate | Census ACS S2701 | measured |
-| Map coordinates | Census TIGERweb centroids | measured |
+| Map coordinates | Census TIGERweb centroids | measured — 100% |
+| Home price | Zillow ZHVI research CSVs | measured — 55% |
 | Schools | NJ DOE / NYSED report cards | **curated — pending** |
 | Jewish community | Berman Jewish DataBank | **curated — no API exists** |
 | Commute | NJ Transit + MTA GTFS | **curated — pending** |
-| Home price | Zillow ZHVI research CSVs | **curated — pending** |
 | Healthcare | CMS Care Compare + RWJF rankings | **curated — pending** |
+
+ZHVI is Zillow's published **market research**, not listing data — free bulk CSVs
+with none of the restrictions their site terms place on scraping. It covers
+larger municipalities, hence 55%. Where ZHVI has no match, the curated seed
+price is used as a fallback.
 
 Curated values live in [`data/curated/towns.csv`](data/curated/towns.csv) and
 cover 11 seed towns. Everything else is scored on measured factors alone and
