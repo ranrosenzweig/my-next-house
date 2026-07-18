@@ -9,9 +9,35 @@
  * $4M outlier town should not compress every other town into the bottom of the
  * scale. Scores are therefore relative to the towns under consideration.
  */
-import type { AppConfig, FactorKey, Factors, Measure, ScoredTown, Town } from './types';
+import type { AppConfig, CommuteMode, FactorKey, Factors, Measure, ScoredTown, Town } from './types';
+import { COMMUTE_KEY } from './types';
 
 export const SCALE = 10;
+
+/**
+ * Collapse the per-mode commute figures into the single value the factor scores.
+ *
+ * The best of the selected modes wins: if you would take either the train or
+ * the car, your commute is whichever is faster. Modes with no data for a town
+ * are skipped rather than counted as zero -- NJ Transit is the only bus feed
+ * with public GTFS, so NY towns have no bus figure at all and must not be
+ * treated as having an instant one.
+ */
+export function applyCommuteModes(towns: readonly Town[], modes: readonly CommuteMode[]): Town[] {
+  return towns.map((town) => {
+    const candidates = modes
+      .map((m) => town.values[COMMUTE_KEY[m]] ?? null)
+      .filter((v): v is number => v !== null);
+
+    return {
+      ...town,
+      values: {
+        ...town.values,
+        commute_minutes: candidates.length > 0 ? Math.min(...candidates) : null,
+      },
+    };
+  });
+}
 
 /**
  * pandas `Series.rank(pct=True)` semantics: 1-based rank averaged across ties,

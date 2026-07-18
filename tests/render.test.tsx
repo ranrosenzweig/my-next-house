@@ -11,7 +11,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_CONFIG } from '../src/core/defaultConfig';
-import { rankTowns } from '../src/core/score';
+import { applyCommuteModes, rankTowns } from '../src/core/score';
 import type { Town } from '../src/core/types';
 import { FactorWeights } from '../src/ui/FactorWeights';
 import { Results } from '../src/ui/Results';
@@ -26,21 +26,29 @@ const DATA = join(__dirname, '..', 'public', 'data', 'towns.json');
 const hasData = existsSync(DATA);
 
 const ranked = hasData
-  ? rankTowns((JSON.parse(readFileSync(DATA, 'utf8')) as { towns: Town[] }).towns, DEFAULT_CONFIG)
+  ? rankTowns(
+      applyCommuteModes(
+        (JSON.parse(readFileSync(DATA, 'utf8')) as { towns: Town[] }).towns,
+        DEFAULT_CONFIG.search.commuteModes,
+      ),
+      DEFAULT_CONFIG,
+    )
   : [];
 
 const describeWithData = hasData
   ? describe
   : describe.skip; // run `npm run pipeline` first
 
+const noop = () => {};
+
 describeWithData('Results', () => {
   const html = renderToString(
-    <Results towns={ranked} config={DEFAULT_CONFIG} onWeight={() => {}} />,
+    <Results towns={ranked} config={DEFAULT_CONFIG} onWeight={noop} onCommuteModes={noop} />,
   );
 
-  it('renders the curated towns that have enough data to rank', () => {
-    for (const town of ['Tenafly', 'Livingston', 'Ridgewood', 'Summit']) {
-      expect(html).toContain(town);
+  it('renders the highest-scoring towns first', () => {
+    for (const town of ranked.filter((t) => t.ranked).slice(0, 5)) {
+      expect(html).toContain(town.town);
     }
   });
 
@@ -56,21 +64,65 @@ describeWithData('Results', () => {
 
   it('labels coverage with a glyph and a number, never color alone', () => {
     expect(html).toMatch(/coverage (full|partial)/);
-    expect(html).toMatch(/[●◐]/);
+    expect(html).toMatch(/[●◐]/); // filled / half circle
   });
 
-  it('hides low-coverage towns by default', () => {
-    // ~1,850 towns exist, but only the 11 curated ones clear the coverage floor;
-    // the rest know only income and insured rate. +1 row for the header.
-    const rows = (html.match(/<tr[ >]/g) ?? []).length;
-    expect(rows).toBe(ranked.filter((t) => t.ranked).length + 1);
-    expect(rows).toBeLessThan(60);
+  it('draws a strength bar from the normalized score, not the raw value', () => {
+    // Raw values share no units; the bar must read the 0-10 normalized figure.
+    expect(html).toMatch(/class="factor-bar-fill" style="width:\s*[\d.]+%/);
+  });
+
+  it('marks column headers as sortable and shows the active sort direction', () => {
+    expect(html).toContain('aria-sort="descending"'); // score, by default
+    expect((html.match(/aria-sort="none"/g) ?? []).length).toBeGreaterThan(3);
+  });
+
+  it('surfaces curated research notes on the towns that have them', () => {
+    // The seeded towns no longer land on page 1, so render just those.
+    const seeded = ranked.filter((t) => t.values.jewish_community !== null);
+    const seededHtml = renderToString(
+      <Results towns={seeded} config={DEFAULT_CONFIG} onWeight={noop} onCommuteModes={noop} />,
+    );
+    expect(seededHtml).toContain('note-pop');
+    expect(seededHtml).toContain('Cooperman Barnabas'); // Livingston's note
+  });
+
+  it('shows the county for orientation', () => {
+    expect(html).toContain('county-cell');
+    expect(html).toContain('Essex');
+  });
+
+  it('offers 10, 50, and 100 rows per page', () => {
+    expect(html).toContain('aria-label="Results per page"');
+    for (const n of [10, 50, 100]) expect(html).toContain(`value="${n}"`);
+  });
+
+  it('reports the visible range against the total', () => {
+    expect(html).toMatch(/1–\d+ of \d+/); // en dash
+  });
+
+  it('never renders more rows than the page size', () => {
+    const rows = (html.match(/<tr[ >]/g) ?? []).length - 1; // minus header
+    expect(rows).toBeLessThanOrEqual(50); // default page size
+  });
+
+  it('says how many towns are hidden rather than silently omitting them', () => {
+    // Glen Rock and hundreds like it sit below the floor; the count must be shown.
+    expect(html).toContain('hidden-note');
+    expect(html).toMatch(/towns? (is|are) hidden — thinner data than the \d+% coverage floor/);
+  });
+
+  it('gives every column an explicit width so the table need not scroll', () => {
+    expect(html).toContain('<colgroup>');
+    const cols = (html.match(/<col /g) ?? []).length;
+    // rank, town, county, score + one per factor + coverage
+    expect(cols).toBe(Object.keys(DEFAULT_CONFIG.factors).length + 5);
   });
 });
 
 describe('FactorWeights', () => {
   const html = renderToString(
-    <FactorWeights config={DEFAULT_CONFIG} onWeight={() => {}} />,
+    <FactorWeights config={DEFAULT_CONFIG} onWeight={noop} onCommuteModes={noop} />,
   );
 
   it('renders a weight slider for every factor', () => {
@@ -87,16 +139,22 @@ describe('FactorWeights', () => {
     expect(html).toContain('<details');
     expect(html).toContain('<summary');
   });
+
+  it('offers a toggle for each commute mode, with the selected ones pressed', () => {
+    for (const label of ['Train', 'Bus', 'Car']) expect(html).toContain(label);
+    expect(html).toContain('aria-pressed="true"');  // train, by default
+    expect(html).toContain('aria-pressed="false"'); // bus and car
+  });
+
+  it('states each mode’s provenance rather than implying equal confidence', () => {
+    expect(html).toContain('NJ Transit only'); // bus has no NY feed
+    expect(html).toContain('estimated from distance'); // car is not routed
+  });
 });
 
 describe('Settings', () => {
   const html = renderToString(
-    <Settings
-      config={DEFAULT_CONFIG}
-      onTarget={() => {}}
-      onSearch={() => {}}
-      onReset={() => {}}
-    />,
+    <Settings config={DEFAULT_CONFIG} onTarget={noop} onSearch={noop} onReset={noop} />,
   );
 
   it('exposes the home-price target, since it drives the target-mode ranking', () => {
@@ -111,7 +169,7 @@ describe('Settings', () => {
     expect(html).toContain('K USD');
   });
 
-  it('no longer carries the weight sliders — they live on the results page', () => {
+  it('no longer carries the weight sliders', () => {
     expect(html).not.toContain('type="range"');
   });
 });

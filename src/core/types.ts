@@ -9,9 +9,18 @@ export type Measure = number | null;
  * `target` carries its own target, so a target-mode factor without one cannot
  * be constructed. In the Python original this was a runtime ValueError.
  */
+interface FactorBase {
+  weight: number;
+  /** Full name, for settings and prose. */
+  label: string;
+  /** Table-header form. Falls back to `label`. Kept short to avoid a wide table. */
+  short?: string;
+  source: string;
+}
+
 export type FactorSpec =
-  | { mode: 'higher_better' | 'lower_better'; weight: number; label: string; source: string }
-  | { mode: 'target'; target: number; weight: number; label: string; source: string };
+  | (FactorBase & { mode: 'higher_better' | 'lower_better' })
+  | (FactorBase & { mode: 'target'; target: number });
 
 export type FactorKey = string;
 export type Factors = Record<FactorKey, FactorSpec>;
@@ -24,6 +33,8 @@ export interface Town {
   geoid: string;
   town: string;
   state: 'NJ' | 'NY';
+  /** Orientation only, never scored. Null where no source supplies it. */
+  county: string | null;
   /** Centroid, when a TIGERweb match was found. Null hides the town from the map. */
   lat: number | null;
   lon: number | null;
@@ -42,11 +53,25 @@ export interface ScoredTown extends Town {
   normalized: Record<FactorKey, Measure>;
 }
 
+/** How you would actually travel to Manhattan. */
+export type CommuteMode = 'train' | 'bus' | 'car';
+
+export const COMMUTE_MODES: readonly CommuteMode[] = ['train', 'bus', 'car'];
+
+/** The per-mode value key each mode is stored under on a town. */
+export const COMMUTE_KEY: Record<CommuteMode, string> = {
+  train: 'commute_train',
+  bus: 'commute_bus',
+  car: 'commute_car',
+};
+
 export interface SearchConfig {
   maxCommuteMinutes: number;
   minPopulation: number;
   maxHomePrice: number;
   minCoverage: number;
+  /** Modes you would consider. The commute factor scores the best of them. */
+  commuteModes: CommuteMode[];
 }
 
 export interface AppConfig {

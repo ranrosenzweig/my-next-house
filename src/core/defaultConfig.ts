@@ -11,43 +11,65 @@ export const DEFAULT_CONFIG: AppConfig = {
     maxCommuteMinutes: 75,
     minPopulation: 5_000,
     maxHomePrice: 1_500_000,
-    minCoverage: 0.6,
+    /**
+     * 0.5, not 0.6. Income, insured rate, home price, and schools together come
+     * to exactly half the total weight, so a 0.6 floor hides every town that is
+     * not hand-seeded -- which is every town discovery finds. Raise it once
+     * commute and healthcare are connected.
+     */
+    minCoverage: 0.5,
+    /** Train only by default — it is the mode with real, validated schedule data. */
+    commuteModes: ['train'],
   },
   factors: {
     school_quality: {
       mode: 'higher_better', weight: 3,
-      label: 'Schools', source: 'curated — NJ DOE / NYSED pending',
+      label: 'Schools', short: 'Schools',
+      source: 'EDFacts SY2017-18 — measured (% proficient)',
     },
     jewish_community: {
       mode: 'higher_better', weight: 3,
-      label: 'Jewish community', source: 'curated — no API exists',
+      label: 'Jewish community', short: 'Jewish',
+      source: 'curated — no API exists',
     },
     commute_minutes: {
       mode: 'lower_better', weight: 2,
-      label: 'NYC commute', source: 'curated — GTFS pending',
+      label: 'NYC commute', short: 'Commute',
+      source: 'best of the selected modes',
     },
     median_home_price: {
       mode: 'target', target: 1_000_000, weight: 2,
-      label: 'Home price', source: 'Zillow ZHVI — measured',
+      label: 'Home price', short: 'Price',
+      source: 'Zillow ZHVI — measured',
     },
     healthcare_index: {
       mode: 'higher_better', weight: 1,
-      label: 'Healthcare', source: 'curated — CMS Care Compare pending',
+      label: 'Healthcare', short: 'Health',
+      source: 'curated — CMS Care Compare pending',
     },
     household_income: {
       mode: 'higher_better', weight: 0.5,
-      label: 'Household income', source: 'Census ACS B19013 — measured',
+      label: 'Household income', short: 'Income',
+      source: 'Census ACS B19013 — measured',
     },
     insured_rate: {
       mode: 'higher_better', weight: 0.5,
-      label: 'Insured rate', source: 'Census ACS S2701 — measured',
+      label: 'Insured rate', short: 'Insured',
+      source: 'Census ACS S2701 — measured',
     },
   },
 };
 
 /** Factor units, for display formatting only. */
+/** Per-mode provenance, shown next to the mode toggles so confidence is visible. */
+export const COMMUTE_SOURCE: Record<string, { label: string; source: string }> = {
+  train: { label: 'Train', source: 'GTFS schedules — validated ±7 min' },
+  bus: { label: 'Bus', source: 'GTFS schedules — NJ Transit only, no NY feed' },
+  car: { label: 'Car', source: 'estimated from distance, not routed' },
+};
+
 export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
-  school_quality: (v) => v.toFixed(1),
+  school_quality: (v) => `${v.toFixed(0)}%`,
   jewish_community: (v) => `${v.toFixed(0)}%`,
   commute_minutes: (v) => `${v.toFixed(0)} min`,
   median_home_price: (v) => `$${(v / 1000).toFixed(0)}k`,

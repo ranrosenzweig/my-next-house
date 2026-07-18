@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { rankTowns } from '../core/score';
+import { applyCommuteModes, rankTowns } from '../core/score';
 import type { Town } from '../core/types';
 import { Results } from './Results';
 import { Settings } from './Settings';
@@ -14,7 +14,7 @@ interface Dataset {
 type Tab = 'results' | 'settings';
 
 export function App() {
-  const { config, setWeight, setTarget, setSearch, reset } = useConfig();
+  const { config, setWeight, setTarget, setSearch, setCommuteModes, reset } = useConfig();
   const [tab, setTab] = useState<Tab>('results');
   const [data, setData] = useState<Dataset | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,9 +26,10 @@ export function App() {
       .catch((e: Error) => setError(e.message));
   }, []);
 
-  // Scoring runs here, in the browser, so a weight change re-ranks immediately.
+  // Scoring runs here, in the browser, so a weight or mode change re-ranks
+  // immediately. Modes collapse to a single commute figure before scoring.
   const ranked = useMemo(
-    () => (data ? rankTowns(data.towns, config) : []),
+    () => (data ? rankTowns(applyCommuteModes(data.towns, config.search.commuteModes), config) : []),
     [data, config],
   );
 
@@ -75,7 +76,12 @@ export function App() {
       )}
 
       {data && tab === 'results' && (
-        <Results towns={ranked} config={config} onWeight={setWeight} />
+        <Results
+          towns={ranked}
+          config={config}
+          onWeight={setWeight}
+          onCommuteModes={setCommuteModes}
+        />
       )}
       {data && tab === 'settings' && (
         <Settings config={config} onTarget={setTarget} onSearch={setSearch} onReset={reset} />
