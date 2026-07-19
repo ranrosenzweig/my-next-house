@@ -82,13 +82,15 @@ export function TownMap({ towns, limit, onLimit }: Props) {
     for (const town of shown) {
       const score = town.score!;
       L.circleMarker([town.lat!, town.lon!], {
-        radius: 7,
-        // Fill carries the score; radius is constant so magnitude is not
-        // encoded twice. The ring keeps overlapping markers separable.
+        // 5, not 7: at the top-50 view the denser pockets (lower Westchester,
+        // central Nassau) still touched -- 20 overlapping pairs at 7, 9 at 5,
+        // measured. Radius is constant, so magnitude is not encoded twice; the
+        // white ring keeps neighbours separable at this size.
+        radius: 5,
         fillColor: RAMP[bucket(score)],
         fillOpacity: 0.9,
         color: '#fcfcfb',
-        weight: 2,
+        weight: 1.5,
       })
         .bindTooltip(
           `<strong>${town.town}</strong> <span style="opacity:.6">${town.state}</span><br>` +
