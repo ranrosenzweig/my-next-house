@@ -132,12 +132,24 @@ away and let Atlantic City shore towns rank near the top.
 `npm test` and `tsc` do not prove the app works. Before saying a change is done:
 
 ```
-npm run pipeline    # data still builds
-npx tsc -b          # types hold
-npm test            # 40+ tests
-npx vite build      # production build
+npm run pipeline      # data still builds
+npx tsc -b            # types hold
+npm test              # 100+ tests
+npx vite build        # production build
+npm run check:visual  # drives the real app in a real browser
 ```
 
-**There is no browser driver in this environment**, so UI layout is unverified.
-Two visual bugs have shipped because of it. Say so plainly rather than implying
-the UI was checked.
+`check:visual` drives your installed Edge or Chrome via `playwright-core` --
+nothing is downloaded, and it skips with a clear message where no browser
+exists. It asserts what only a browser knows: uniform row heights, no sideways
+scroll, each tab rendering, state surviving a tab round trip, and a clean
+console. It also leaves screenshots in `visual/` -- **look at them.**
+
+It exists because three visual bugs shipped without it, the last a class
+collision where `.cutoff.empty` inherited 40px of padding from the unrelated
+`.empty` rule and doubled two row heights. The DOM was right, the class was
+present, and 108 tests passed before and after. jsdom and happy-dom do no
+layout, so the test suite cannot see this class of defect at all.
+
+Where you genuinely cannot check something visually, say so plainly rather
+than implying the UI was checked.
