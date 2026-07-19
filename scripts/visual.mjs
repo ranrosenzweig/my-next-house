@@ -81,6 +81,18 @@ check(
   `saw ${[...new Set(rowHeights)].join(', ')}px`,
 );
 
+// The label column is content-sized and shared across rows via subgrid. If
+// that breaks -- or subgrid is unsupported -- each row sizes its own column
+// and the sliders stagger, which is the defect this replaced.
+const sliderLefts = await page.$$eval(".factor-row input[type='range']", (els) =>
+  els.map((e) => Math.round(e.getBoundingClientRect().left)),
+);
+check(
+  new Set(sliderLefts).size === 1,
+  'sliders share one column',
+  `starts at ${[...new Set(sliderLefts)].join(', ')}px`,
+);
+
 const overflow = await page.evaluate(() => ({
   scroll: document.documentElement.scrollWidth,
   client: document.documentElement.clientWidth,
@@ -110,6 +122,19 @@ check(
   'weights panel is still collapsed after a round trip',
 );
 await page.locator('.weights > summary').click();
+
+// Narrow: the factor grid collapses to one column at 640px. Overflow here is
+// the failure that `overflow-x` on the table quietly hides on a phone.
+console.log('Narrow viewport (390px)');
+await page.getByRole('tab', { name: 'Results' }).click();
+await page.setViewportSize({ width: 390, height: 900 });
+const narrow = await page.evaluate(() => ({
+  scroll: document.documentElement.scrollWidth,
+  client: document.documentElement.clientWidth,
+}));
+check(narrow.scroll <= narrow.client, 'no sideways scroll at 390px', `${narrow.scroll} vs ${narrow.client}`);
+await page.screenshot({ path: `${OUT}/narrow.png`, fullPage: true });
+await page.setViewportSize({ width: 1400, height: 1000 });
 
 console.log('Console');
 check(consoleErrors.length === 0, 'no console or page errors', consoleErrors.join(' | '));
