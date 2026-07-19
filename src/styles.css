@@ -260,6 +260,13 @@ button.linky {
 .factor-row .meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .factor-row .name { font-weight: 600; }
 .factor-row .source { color: var(--text-muted); font-size: 12px; }
+
+/* How much of the candidate set this factor actually covers. A high weight on a
+   factor measured for a handful of towns does nothing to the ranking, and the
+   source string alone never said so. The word "only" carries the warning; the
+   colour is reinforcement. */
+.factor-measured { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.factor-measured.thin { color: var(--warning); }
 .factor-row input[type='range'] { width: 100%; accent-color: var(--meter); }
 .factor-row .weight-out { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
 .factor-row .share { color: var(--text-muted); font-size: 12px; font-weight: 400; }

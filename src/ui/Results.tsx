@@ -85,7 +85,12 @@ export function Results({ towns, config, onWeight, onCommuteModes }: Props) {
 
   return (
     <>
-      <FactorWeights config={config} onWeight={onWeight} onCommuteModes={onCommuteModes} />
+      <FactorWeights
+        config={config}
+        towns={towns}
+        onWeight={onWeight}
+        onCommuteModes={onCommuteModes}
+      />
 
       <div className="panel map-panel">
         <TownMap towns={filtered} />

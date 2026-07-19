@@ -121,9 +121,9 @@ describeWithData('Results', () => {
   });
 });
 
-describe('FactorWeights', () => {
+describeWithData('FactorWeights', () => {
   const html = renderToString(
-    <FactorWeights config={DEFAULT_CONFIG} onWeight={noop} onCommuteModes={noop} />,
+    <FactorWeights config={DEFAULT_CONFIG} towns={ranked} onWeight={noop} onCommuteModes={noop} />,
   );
 
   it('renders a weight slider for every factor', () => {
@@ -150,6 +150,43 @@ describe('FactorWeights', () => {
   it('states each mode’s provenance rather than implying equal confidence', () => {
     expect(html).toContain('NJ Transit only'); // bus has no NY feed
     expect(html).toContain('estimated from distance'); // car is not routed
+  });
+
+  it('says how much of the candidate set each factor actually covers', () => {
+    const total = ranked.length.toLocaleString();
+    // Insured rate is measured everywhere; the count must equal the whole set.
+    expect(html).toContain(`measured for ${total} of ${total} towns`);
+  });
+
+  it('flags a weighted factor measured for almost none of the candidates', () => {
+    // jewish_community carries weight 3 -- joint-highest -- on ~11 of 312 towns.
+    const seeded = ranked.filter((t) => t.values.jewish_community !== null).length;
+    expect(seeded / ranked.length).toBeLessThan(0.25);
+    expect(html).toContain(
+      `measured for only ${seeded.toLocaleString()} of ${ranked.length.toLocaleString()} towns`,
+    );
+    expect(html).toContain('factor-measured thin');
+  });
+
+  it('warns in words, not colour alone', () => {
+    // The class is reinforcement; strip it and the sentence must still warn.
+    expect(html.replace(/factor-measured thin/g, '')).toContain('measured for only');
+  });
+
+  it('does not flag a thin factor that carries no weight', () => {
+    const zeroed = {
+      ...DEFAULT_CONFIG,
+      factors: {
+        ...DEFAULT_CONFIG.factors,
+        jewish_community: { ...DEFAULT_CONFIG.factors.jewish_community!, weight: 0 },
+        healthcare_index: { ...DEFAULT_CONFIG.factors.healthcare_index!, weight: 0 },
+      },
+    };
+    const off = renderToString(
+      <FactorWeights config={zeroed} towns={ranked} onWeight={noop} onCommuteModes={noop} />,
+    );
+    expect(off).not.toContain('factor-measured thin');
+    expect(off).toContain('measured for'); // the count is still stated
   });
 });
 
