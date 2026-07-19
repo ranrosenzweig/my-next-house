@@ -34,7 +34,7 @@ const allTowns = hasData
   : [];
 
 const ranked = hasData ? rankTowns(allTowns, DEFAULT_CONFIG) : [];
-const exclusions = hasData ? explainExclusions(allTowns, DEFAULT_CONFIG.search) : null;
+const exclusions = hasData ? explainExclusions(allTowns, DEFAULT_CONFIG) : null;
 
 const describeWithData = hasData
   ? describe
@@ -50,6 +50,7 @@ describeWithData('Results', () => {
       exclusions={exclusions}
       totalTowns={allTowns.length}
       onWeight={noop}
+      onMin={noop}
       onCommuteModes={noop}
       onOpenSettings={noop}
     />,
@@ -96,6 +97,7 @@ describeWithData('Results', () => {
         exclusions={exclusions}
         totalTowns={allTowns.length}
         onWeight={noop}
+        onMin={noop}
         onCommuteModes={noop}
         onOpenSettings={noop}
       />,
@@ -113,6 +115,7 @@ describeWithData('Results', () => {
         exclusions={exclusions}
         totalTowns={allTowns.length}
         onWeight={noop}
+        onMin={noop}
         onCommuteModes={noop}
         onOpenSettings={noop}
       />,
@@ -180,6 +183,30 @@ describeWithData('Results', () => {
     expect(exclusions!.total + ranked.length).toBe(allTowns.length);
   });
 
+  it('names a factor cutoff by its factor, not by an opaque key', () => {
+    const withMin = {
+      ...DEFAULT_CONFIG,
+      factors: {
+        ...DEFAULT_CONFIG.factors,
+        school_quality: { ...DEFAULT_CONFIG.factors.school_quality!, min: 50 },
+      },
+    };
+    const cut = renderToString(
+      <Results
+        towns={rankTowns(allTowns, withMin)}
+        config={withMin}
+        exclusions={explainExclusions(allTowns, withMin)}
+        totalTowns={allTowns.length}
+        onWeight={noop}
+        onMin={noop}
+        onCommuteModes={noop}
+        onOpenSettings={noop}
+      />,
+    );
+    expect(cut).toContain('(min schools)');
+    expect(cut).not.toContain('factor:school_quality');
+  });
+
   it('says how many towns are hidden rather than silently omitting them', () => {
     // Glen Rock and hundreds like it sit below the floor; the count must be shown.
     expect(html).toContain('hidden-note');
@@ -196,7 +223,13 @@ describeWithData('Results', () => {
 
 describeWithData('FactorWeights', () => {
   const html = renderToString(
-    <FactorWeights config={DEFAULT_CONFIG} towns={ranked} onWeight={noop} onCommuteModes={noop} />,
+    <FactorWeights
+      config={DEFAULT_CONFIG}
+      towns={ranked}
+      onWeight={noop}
+      onMin={noop}
+      onCommuteModes={noop}
+    />,
   );
 
   it('renders a weight slider for every factor', () => {
@@ -246,6 +279,38 @@ describeWithData('FactorWeights', () => {
     expect(html.replace(/factor-measured thin/g, '')).toContain('measured for only');
   });
 
+  it('offers a cutoff on higher-better factors only', () => {
+    // A floor is meaningless on a commute (you want a ceiling) and on a price
+    // target (you want a range); both already have their own limit in Settings.
+    const higherBetter = Object.entries(DEFAULT_CONFIG.factors).filter(
+      ([, s]) => s.mode === 'higher_better',
+    );
+    expect(higherBetter.length).toBeGreaterThan(0);
+    for (const [key] of higherBetter) expect(html).toContain(`id="min-${key}"`);
+    expect(html).not.toContain('id="min-commute_minutes"');
+    expect(html).not.toContain('id="min-median_home_price"');
+  });
+
+  it('shows an unset cutoff as empty, not as zero', () => {
+    // A cutoff of 0 is a real cutoff; blank is the absence of one.
+    expect(html).toMatch(/id="min-school_quality"[^>]*placeholder="none"/);
+    expect(html).not.toMatch(/id="min-school_quality"[^>]*value="0"/);
+  });
+
+  it('states that an unmeasured town survives a cutoff', () => {
+    // Said once for all factors rather than repeated per row -- the cutoffs sit
+    // inline beside the sliders and have no room for a per-factor hint.
+    expect(html).toContain('towns with no figure for that factor are kept, not excluded');
+  });
+
+  it('keeps every cutoff in one column by holding the empty cells open', () => {
+    // Commute and price carry no cutoff; without a placeholder cell the grid
+    // would pull their weight readouts into the cutoff column.
+    const cells = (html.match(/class="cutoff( empty)?"/g) ?? []).length;
+    expect(cells).toBe(Object.keys(DEFAULT_CONFIG.factors).length);
+    expect(html).toContain('class="cutoff empty"');
+  });
+
   it('does not flag a thin factor that carries no weight', () => {
     const zeroed = {
       ...DEFAULT_CONFIG,
@@ -256,7 +321,13 @@ describeWithData('FactorWeights', () => {
       },
     };
     const off = renderToString(
-      <FactorWeights config={zeroed} towns={ranked} onWeight={noop} onCommuteModes={noop} />,
+      <FactorWeights
+        config={zeroed}
+        towns={ranked}
+        onWeight={noop}
+        onMin={noop}
+        onCommuteModes={noop}
+      />,
     );
     expect(off).not.toContain('factor-measured thin');
     expect(off).toContain('measured for'); // the count is still stated

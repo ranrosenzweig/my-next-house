@@ -14,7 +14,7 @@ interface Dataset {
 type Tab = 'results' | 'settings';
 
 export function App() {
-  const { config, setWeight, setTarget, setSearch, setCommuteModes, reset } = useConfig();
+  const { config, setWeight, setMin, setTarget, setSearch, setCommuteModes, reset } = useConfig();
   const [tab, setTab] = useState<Tab>('results');
   const [data, setData] = useState<Dataset | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,12 +38,9 @@ export function App() {
   const exclusions = useMemo(
     () =>
       data
-        ? explainExclusions(
-            applyCommuteModes(data.towns, config.search.commuteModes),
-            config.search,
-          )
+        ? explainExclusions(applyCommuteModes(data.towns, config.search.commuteModes), config)
         : null,
-    [data, config.search],
+    [data, config],
   );
 
   return (
@@ -95,6 +92,7 @@ export function App() {
           exclusions={exclusions}
           totalTowns={data.towns.length}
           onWeight={setWeight}
+          onMin={setMin}
           onCommuteModes={setCommuteModes}
           onOpenSettings={() => setTab('settings')}
         />

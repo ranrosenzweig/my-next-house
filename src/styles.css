@@ -274,7 +274,13 @@ button.linky {
 
 /* --- settings ------------------------------------------------------------- */
 .settings-grid { display: grid; gap: 18px; }
-.factor-row { display: grid; grid-template-columns: 200px 1fr 62px; gap: 14px; align-items: center; }
+/* label | slider | weight | cutoff. The weight readout stays against its own
+   slider; the cutoff column is fixed so the fields line up across factors,
+   including the two that cannot carry one. */
+.factor-row {
+  display: grid; grid-template-columns: 200px 1fr 62px 172px;
+  gap: 14px; align-items: center;
+}
 .factor-row .meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .factor-row .name { font-weight: 600; }
 .factor-row .source { color: var(--text-muted); font-size: 12px; }
@@ -288,6 +294,24 @@ button.linky {
 .factor-row input[type='range'] { width: 100%; accent-color: var(--meter); }
 .factor-row .weight-out { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
 .factor-row .share { color: var(--text-muted); font-size: 12px; font-weight: 400; }
+
+/* Hard cutoff, inline to the right of the slider it belongs to. Deliberately
+   quieter than the slider: a weight is the everyday control, a cutoff is the
+   occasional one, and it removes towns rather than reordering them. */
+.cutoff {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 12px; color: var(--text-muted); white-space: nowrap;
+}
+.cutoff input {
+  font: inherit; width: 56px; padding: 3px 6px; min-width: 0;
+  border: 1px solid var(--baseline); border-radius: 7px;
+  background: var(--surface); color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.cutoff input:focus-visible { outline: 2px solid var(--meter); outline-offset: 1px; }
+.cutoff-suffix { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+/* Commute and price hold the column open so every cutoff sits at the same x. */
+.cutoff.empty { visibility: hidden; }
 
 /* Commute-mode toggles, sitting under the commute weight slider. */
 .mode-row {
@@ -332,4 +356,7 @@ button.action:hover { background: var(--accent-wash); }
 @media (max-width: 640px) {
   .factor-row, .field-row { grid-template-columns: 1fr; gap: 6px; }
   .factor-row .weight-out { text-align: left; }
+  /* Stacked, there is no column to hold open -- an invisible cell would just
+     be a gap between the labels and the slider. */
+  .cutoff.empty { display: none; }
 }

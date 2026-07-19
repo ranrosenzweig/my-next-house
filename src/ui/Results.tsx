@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 
 import { formatFactor } from '../core/defaultConfig';
-import type { Exclusions } from '../core/score';
+import { FACTOR_FILTER, type Exclusions } from '../core/score';
 import type { AppConfig, CommuteMode, Measure, ScoredTown } from '../core/types';
 import { FactorWeights } from './FactorWeights';
 import { TownMap } from './TownMap';
@@ -15,6 +15,16 @@ const FILTER_LABEL: Record<string, string> = {
   maxHomePrice: 'max home price',
 };
 
+/**
+ * A factor cutoff names the factor it came from, so "min schools" points at the
+ * control that set it rather than at an opaque key.
+ */
+function filterLabel(key: string, config: AppConfig): string {
+  if (!key.startsWith(FACTOR_FILTER)) return FILTER_LABEL[key] ?? key;
+  const factor = key.slice(FACTOR_FILTER.length);
+  return `min ${(config.factors[factor]?.short ?? config.factors[factor]?.label ?? factor).toLowerCase()}`;
+}
+
 type SortKey = 'town' | 'county' | 'score' | 'coverage' | string;
 
 interface Props {
@@ -25,6 +35,7 @@ interface Props {
   /** The dataset size, before any filtering. */
   totalTowns: number;
   onWeight: (key: string, weight: number) => void;
+  onMin: (key: string, min: number | undefined) => void;
   onCommuteModes: (modes: CommuteMode[]) => void;
   onOpenSettings: () => void;
 }
@@ -35,6 +46,7 @@ export function Results({
   exclusions,
   totalTowns,
   onWeight,
+  onMin,
   onCommuteModes,
   onOpenSettings,
 }: Props) {
@@ -110,6 +122,7 @@ export function Results({
         config={config}
         towns={towns}
         onWeight={onWeight}
+        onMin={onMin}
         onCommuteModes={onCommuteModes}
       />
 
@@ -167,6 +180,7 @@ export function Results({
           <FilterNote
             exclusions={exclusions}
             totalTowns={totalTowns}
+            config={config}
             onOpenSettings={onOpenSettings}
           />
         )}
@@ -308,10 +322,12 @@ export function Results({
 function FilterNote({
   exclusions,
   totalTowns,
+  config,
   onOpenSettings,
 }: {
   exclusions: Exclusions;
   totalTowns: number;
+  config: AppConfig;
   onOpenSettings: () => void;
 }) {
   const single = Object.entries(exclusions.soleCause)
@@ -325,7 +341,7 @@ function FilterNote({
     ` of ${totalTowns.toLocaleString()} towns are excluded by your search filters.` +
     (single.length > 0
       ? ` Relaxing one alone would return ${single
-          .map(([key, n]) => `${n.toLocaleString()} (${FILTER_LABEL[key] ?? key})`)
+          .map(([key, n]) => `${n.toLocaleString()} (${filterLabel(key, config)})`)
           .join(', ')}.`
       : '') +
     (multiple > 0 ? ` The other ${multiple.toLocaleString()} fail more than one.` : '') +

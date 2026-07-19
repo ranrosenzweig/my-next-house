@@ -1,4 +1,4 @@
-import { COMMUTE_SOURCE } from '../core/defaultConfig';
+import { COMMUTE_SOURCE, FACTOR_CUTOFF } from '../core/defaultConfig';
 import type { AppConfig, CommuteMode, ScoredTown } from '../core/types';
 import { COMMUTE_MODES } from '../core/types';
 
@@ -10,16 +10,64 @@ import { COMMUTE_MODES } from '../core/types';
  */
 const THIN_COVERAGE = 0.25;
 
+/** Falls back for a factor with no entry in FACTOR_CUTOFF -- a bare number. */
+const NO_UNIT = { suffix: '', step: 1, scale: 1 };
+
 interface Props {
   config: AppConfig;
   /** The scored set, for per-factor coverage. Post-filter: what is actually ranked. */
   towns: ScoredTown[];
   onWeight: (key: string, weight: number) => void;
+  onMin: (key: string, min: number | undefined) => void;
   onCommuteModes: (modes: CommuteMode[]) => void;
 }
 
+/**
+ * A hard cutoff on one factor: towns below it are dropped before scoring.
+ *
+ * Distinct from the weight above it. A weight says how much this factor counts
+ * against the others; a cutoff says a town failing it is not a candidate at all,
+ * however well it scores elsewhere.
+ *
+ * Empty means no cutoff, which is not the same as a cutoff of zero -- so the
+ * field clears to undefined rather than to 0.
+ */
+function Cutoff({
+  factorKey,
+  label,
+  min,
+  onMin,
+}: {
+  factorKey: string;
+  label: string;
+  min: number | undefined;
+  onMin: (key: string, min: number | undefined) => void;
+}) {
+  const unit = FACTOR_CUTOFF[factorKey] ?? NO_UNIT;
+  const id = `min-${factorKey}`;
+
+  return (
+    <div className="cutoff">
+      <label htmlFor={id}>Exclude below</label>
+      <input
+        id={id}
+        type="number"
+        min={0}
+        step={unit.step}
+        placeholder="none"
+        value={min === undefined ? '' : min / unit.scale}
+        onChange={(e) =>
+          onMin(factorKey, e.target.value === '' ? undefined : Number(e.target.value) * unit.scale)
+        }
+        aria-label={`${label} minimum`}
+      />
+      {unit.suffix && <span className="cutoff-suffix">{unit.suffix}</span>}
+    </div>
+  );
+}
+
 /** Weight sliders. Lives on the results page so the effect is visible as you drag. */
-export function FactorWeights({ config, towns, onWeight, onCommuteModes }: Props) {
+export function FactorWeights({ config, towns, onWeight, onMin, onCommuteModes }: Props) {
   const entries = Object.entries(config.factors);
   const totalWeight = entries.reduce((sum, [, spec]) => sum + spec.weight, 0);
   const active = entries.filter(([, spec]) => spec.weight > 0).length;
@@ -52,7 +100,8 @@ export function FactorWeights({ config, towns, onWeight, onCommuteModes }: Props
       <div className="weights-body">
         <p className="note">
           Weights are relative — only their ratio matters. Set one to zero to drop it. Results
-          re-rank as you drag.
+          re-rank as you drag. A cutoff excludes a town outright; towns with no figure for that
+          factor are kept, not excluded.
         </p>
 
         <div className="settings-grid">
@@ -90,8 +139,15 @@ export function FactorWeights({ config, towns, onWeight, onCommuteModes }: Props
                       {totalWeight > 0 ? `${Math.round((spec.weight / totalWeight) * 100)}%` : '—'}
                     </div>
                   </div>
+                  {/* Empty cell rather than no cell: the cutoffs must stay in
+                      one column whether or not a factor can carry one. */}
+                  {spec.mode === 'higher_better' ? (
+                    <Cutoff factorKey={key} label={spec.label} min={spec.min} onMin={onMin} />
+                  ) : (
+                    <div className="cutoff empty" aria-hidden="true" />
+                  )}
                 </div>
-  
+
                 {key === 'commute_minutes' && (
                   <div className="mode-row" role="group" aria-label="Commute modes">
                     {COMMUTE_MODES.map((mode) => {

@@ -16,7 +16,6 @@ import type {
   Factors,
   Measure,
   ScoredTown,
-  SearchConfig,
   Town,
 } from './types';
 import { COMMUTE_KEY } from './types';
@@ -144,19 +143,40 @@ function within(value: Measure, limit: number, op: 'min' | 'max'): boolean {
   return op === 'max' ? value <= limit : value >= limit;
 }
 
+/** Prefix marking an exclusion as caused by a factor cutoff rather than a search limit. */
+export const FACTOR_FILTER = 'factor:';
+
 /**
- * The search filters, keyed by the setting that drives each one.
+ * Every filter currently in force, keyed by the setting that drives each one.
  *
- * Named rather than inlined so an exclusion can be attributed to the setting
- * responsible. `explainExclusions` and `rankTowns` must apply exactly the same
- * predicates -- a breakdown that drifts from the real filters would misreport
- * where the towns went.
+ * Built from the config rather than inlined, so an exclusion can be attributed
+ * to the setting responsible and a factor cutoff joins the list simply by being
+ * set. `explainExclusions` and `rankTowns` both read this -- a breakdown that
+ * drifted from the real filters would misreport where the towns went.
  */
-const FILTERS: Record<string, (t: Town, s: SearchConfig) => boolean> = {
-  minPopulation: (t, s) => within(t.values.population ?? null, s.minPopulation, 'min'),
-  maxCommuteMinutes: (t, s) => within(t.values.commute_minutes ?? null, s.maxCommuteMinutes, 'max'),
-  maxHomePrice: (t, s) => within(t.values.median_home_price ?? null, s.maxHomePrice, 'max'),
-};
+function activeFilters(config: AppConfig): { key: string; passes: (t: Town) => boolean }[] {
+  const { search, factors } = config;
+
+  const filters = [
+    { key: 'minPopulation', passes: (t: Town) => within(t.values.population ?? null, search.minPopulation, 'min') },
+    { key: 'maxCommuteMinutes', passes: (t: Town) => within(t.values.commute_minutes ?? null, search.maxCommuteMinutes, 'max') },
+    { key: 'maxHomePrice', passes: (t: Town) => within(t.values.median_home_price ?? null, search.maxHomePrice, 'max') },
+  ];
+
+  for (const [key, spec] of Object.entries(factors)) {
+    // Only higher_better carries a cutoff, and only when one is actually set.
+    if (spec.mode !== 'higher_better' || spec.min === undefined) continue;
+    const min = spec.min;
+    filters.push({
+      key: `${FACTOR_FILTER}${key}`,
+      // `within` keeps the repo rule: an unmeasured factor has not failed the
+      // cutoff, it simply has not been measured. Low coverage flags it instead.
+      passes: (t: Town) => within(t.values[key] ?? null, min, 'min'),
+    });
+  }
+
+  return filters;
+}
 
 export interface Exclusions {
   /** Towns removed by at least one filter. */
@@ -174,17 +194,17 @@ export interface Exclusions {
 }
 
 /** Where the filtered-out towns went, attributed to the setting responsible. */
-export function explainExclusions(towns: readonly Town[], search: SearchConfig): Exclusions {
-  const keys = Object.keys(FILTERS);
+export function explainExclusions(towns: readonly Town[], config: AppConfig): Exclusions {
+  const filters = activeFilters(config);
   const soleCause: Record<string, number> = {};
-  for (const key of keys) soleCause[key] = 0;
+  for (const { key } of filters) soleCause[key] = 0;
   let total = 0;
 
   for (const town of towns) {
-    const failed = keys.filter((k) => !FILTERS[k]!(town, search));
+    const failed = filters.filter((f) => !f.passes(town));
     if (failed.length === 0) continue;
     total++;
-    if (failed.length === 1) soleCause[failed[0]!]!++;
+    if (failed.length === 1) soleCause[failed[0]!.key]!++;
   }
   return { total, soleCause };
 }
@@ -192,8 +212,9 @@ export function explainExclusions(towns: readonly Town[], search: SearchConfig):
 /** Apply search filters, then score and sort the surviving towns. */
 export function rankTowns(towns: readonly Town[], config: AppConfig): ScoredTown[] {
   const { search } = config;
+  const filters = activeFilters(config);
 
-  const survivors = towns.filter((t) => Object.values(FILTERS).every((f) => f(t, search)));
+  const survivors = towns.filter((t) => filters.every((f) => f.passes(t)));
 
   return composite(survivors, config.factors, search.minCoverage).sort((a, b) => {
     if (a.ranked !== b.ranked) return a.ranked ? -1 : 1;
