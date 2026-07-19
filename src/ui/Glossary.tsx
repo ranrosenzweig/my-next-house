@@ -31,10 +31,11 @@ export function Glossary({ config, towns }: Props) {
   const totalWeight = entries.reduce((sum, [, spec]) => sum + spec.weight, 0);
   const peers = towns.length;
 
+  // Reference first, method second. The tab is called Glossary, so it opens on
+  // the thing you look up; how the score is built is the supporting detail
+  // underneath, not a preamble to read through to reach it.
   return (
     <>
-      <Method peers={peers} />
-
       <div className="panel">
         <h2 className="panel-title">The factors</h2>
         <dl className="factor-docs">
@@ -81,6 +82,8 @@ export function Glossary({ config, towns }: Props) {
           })}
         </dl>
       </div>
+
+      <Method peers={peers} />
     </>
   );
 }

@@ -485,6 +485,12 @@ describeWithData('Glossary', () => {
   const scored = rankTowns(allTowns, withCutoff);
   const html = renderToString(<Glossary config={withCutoff} towns={scored} />);
 
+  it('opens on the factor reference, with the method below it', () => {
+    // The tab is called Glossary, so it must lead with the thing you look up.
+    // Order is the whole reason the name is honest.
+    expect(html.indexOf('The factors')).toBeLessThan(html.indexOf('How a score is calculated'));
+  });
+
   it('documents every factor, none omitted', () => {
     const docs = (html.match(/class="factor-doc"/g) ?? []).length;
     expect(docs).toBe(Object.keys(DEFAULT_CONFIG.factors).length);
