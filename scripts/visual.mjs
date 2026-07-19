@@ -142,6 +142,22 @@ const after25 = await page.$$eval('.leaflet-interactive', (e) => e.length);
 check(after25 === 25, 'the map-limit control changes how many are plotted', `${after25} marks`);
 await page.selectOption('.map-limit select', '50');
 
+// Score breakdown: expanding a town must show a decomposition whose points add
+// up to the score on screen -- rounding each independently drifted off the
+// total, which reads as the breakdown contradicting the score.
+console.log('Score breakdown');
+await page.locator('tbody .town-toggle').first().click();
+await page.waitForSelector('.why');
+const why = await page.evaluate(() => {
+  const parts = [...document.querySelectorAll('.why-list li:not(.why-total) .why-points')].map((e) =>
+    parseFloat(e.textContent),
+  );
+  const total = parseFloat(document.querySelector('.why-total .why-points')?.textContent ?? 'NaN');
+  return { sum: Math.round(parts.reduce((a, b) => a + b, 0) * 100) / 100, total, rows: parts.length };
+});
+check(why.rows > 0 && why.sum === why.total, 'breakdown points sum to the score', `${why.sum} vs ${why.total}`);
+await page.locator('tbody .town-toggle').first().click(); // collapse again
+
 for (const [tab, landmark] of [
   ['Glossary', '.factor-doc'],
   ['Settings', '#maxCommute'],

@@ -201,11 +201,23 @@ td .state-tag { color: var(--text-muted); font-weight: 400; font-size: 12px; mar
 .county-cell { color: var(--text-secondary); font-weight: 400; }
 .rank-col { color: var(--text-muted); font-variant-numeric: tabular-nums; width: 34px; }
 
-/* Curated towns carry research notes; a dotted underline marks them as hoverable. */
+/* The town name is a toggle for its score breakdown. It looks like the text it
+   replaced -- the caret is the only added affordance -- so the table still reads
+   as a table, not a form. */
+.town-toggle {
+  font: inherit; color: inherit; font-weight: 600; text-align: left;
+  background: none; border: 0; padding: 0; cursor: pointer;
+}
+.town-toggle:disabled { cursor: default; }
+.town-toggle:focus-visible { outline: 2px solid var(--meter); outline-offset: 2px; border-radius: 3px; }
+.town-caret { color: var(--text-muted); font-size: 9px; margin-right: 5px; }
+.town-toggle:disabled .town-caret { visibility: hidden; }
+
+/* Curated research note, behind a small info icon so it stays keyboard- and
+   touch-reachable rather than hover-only. */
 .has-note {
-  border-bottom: 1px dotted var(--text-muted); cursor: help; position: relative;
-  font: inherit; color: inherit; background: none; border-width: 0 0 1px; padding: 0;
-  text-align: left;
+  cursor: help; position: relative; margin-left: 5px;
+  font: inherit; color: var(--text-muted); background: none; border: 0; padding: 0;
 }
 .has-note:focus-visible { outline: 2px solid var(--meter); outline-offset: 2px; }
 .note-pop {
@@ -231,6 +243,31 @@ td .state-tag { color: var(--text-muted); font-weight: 400; font-size: 12px; mar
 }
 .factor-bar-fill { display: block; height: 100%; background: var(--meter); border-radius: 2px; opacity: 0.75; }
 tbody tr:hover .factor-bar-fill { opacity: 1; }
+
+/* Score breakdown: the row that opens under a town to say why it scores what it
+   does. A recessive band so it reads as detail attached to the row above. */
+.why-row > td { background: var(--accent-wash); border-bottom: 1px solid var(--gridline); }
+.why { padding: 6px 4px 10px; }
+.why-head { font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+.why-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.why-list li {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) minmax(120px, 1fr) max-content 52px;
+  gap: 14px; align-items: center; font-size: 13px;
+}
+.why-name { font-weight: 600; }
+.why-strength { display: flex; align-items: center; gap: 8px; }
+/* The bar reuses the table's normalized-strength mark, so a factor's rank reads
+   the same here as in its column. */
+.why-strength .factor-bar { max-width: 160px; }
+.why-norm { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.why-share { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.why-points {
+  text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--meter);
+}
+.why-total { border-top: 1px solid var(--baseline); padding-top: 5px; margin-top: 2px; }
+.why-total .why-name { color: var(--text-primary); }
+.why-missing { margin-top: 8px; font-size: 12px; color: var(--text-muted); }
 
 /* Score meter: one hue. Length carries the magnitude -- coloring by value too
    would encode the same thing twice. */

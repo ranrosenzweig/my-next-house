@@ -135,6 +135,39 @@ describeWithData('Results', () => {
     expect(html).toMatch(/<button[^>]*class="sort-button"/);
   });
 
+  it('makes each town a toggle for its score breakdown', () => {
+    // Collapsed on first render, but announced as expandable and wired to the
+    // row it controls, so a screen reader knows it opens something.
+    expect(html).toMatch(/<button[^>]*class="town-toggle"[^>]*aria-expanded="false"/);
+    expect(html).toMatch(/aria-controls="why-\d+"/);
+  });
+
+  it('disables the breakdown toggle on an unscored town', () => {
+    // Nothing to explain when there is no score, so the control is inert. No
+    // real town is unscored -- every one has at least amenities and insured
+    // rate -- so this uses a synthetic town to reach the branch.
+    const unscored = {
+      geoid: '9999999999', town: 'Nowhere', state: 'NJ' as const, county: null,
+      lat: null, lon: null, values: {},
+      score: null, coverage: 0, ranked: false, normalized: {},
+    };
+    const withUnranked = { ...DEFAULT_CONFIG, ui: { ...DEFAULT_CONFIG.ui, showUnranked: true } };
+    const withGap = renderToString(
+      <Results
+        towns={[unscored]}
+        config={withUnranked}
+        exclusions={exclusions}
+        totalTowns={allTowns.length}
+        onWeight={noop}
+        onMin={noop}
+        onUi={noop}
+        onCommuteModes={noop}
+        onOpenSettings={noop}
+      />,
+    );
+    expect(withGap).toMatch(/<button[^>]*class="town-toggle"[^>]*disabled/);
+  });
+
   it('shows the county for orientation', () => {
     expect(html).toContain('county-cell');
     expect(html).toContain('Essex');
