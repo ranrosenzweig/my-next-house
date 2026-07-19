@@ -126,7 +126,7 @@ export function FactorWeights({ config, towns, onWeight, onMin, onUi, onCommuteM
           factor are kept, not excluded.
         </p>
 
-        <div className="settings-grid">
+        <div className="factor-grid">
           {entries.map(([key, spec]) => {
             const n = measured(key);
             const share = towns.length > 0 ? n / towns.length : null;

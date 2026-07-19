@@ -247,6 +247,11 @@ tbody tr:hover .factor-bar-fill { opacity: 1; }
 
 .empty { padding: 40px 12px; text-align: center; color: var(--text-secondary); }
 .note { color: var(--text-secondary); font-size: 13px; margin: 12px 2px 0; }
+/* Cap the measure. Full-width it was a single ~150-character line, well past
+   the ~75 characters a reader tracks comfortably. */
+/* Capped measure, and clear of the first factor: at full width it was one
+   ~150-character line, and once wrapped it ran straight into "Schools". */
+.weights .note { max-width: 78ch; margin-bottom: 18px; }
 
 /* Towns are dropped twice over -- once by the search filters, once by the
    coverage floor. Both say so rather than silently showing a short list. */
@@ -318,18 +323,32 @@ button.linky {
 
 /* --- settings ------------------------------------------------------------- */
 .settings-grid { display: grid; gap: 18px; }
-/* label | slider | weight | cutoff. The weight readout stays against its own
-   slider; the cutoff column is fixed so the fields line up across factors,
-   including the two that cannot carry one.
+/* label | slider | weight | cutoff.
 
-   The slider is fixed and the label track takes the slack, rather than the
-   other way round. A range input spanning 0-5 in half steps has ten stops, so
-   width past ~240px buys no precision, while the label needs ~300px to keep
-   its source and coverage lines off a second row. */
-.factor-row {
-  display: grid; grid-template-columns: minmax(200px, 1fr) 240px 72px 172px;
-  gap: 14px; align-items: center;
+   One grid for all eight factors, each factor a subgrid, rather than eight
+   independent grids. That is what lets the tracks be content-derived: a
+   `max-content` label column resolves per grid, so with a grid per row each
+   would size its own label and the sliders would stagger.
+
+   The label track hugs its longest line and no further. Giving it `1fr`
+   instead handed it ~775px for text needing 350-605px, leaving 186-453px of
+   dead space between each label and its slider. The slider takes the slack
+   now; it is the one thing in the row that can use width. */
+.factor-grid {
+  display: grid;
+  grid-template-columns: minmax(12em, max-content) minmax(8em, 1fr) max-content max-content;
+  column-gap: 14px;
+  row-gap: 18px;
 }
+.factor-grid > * {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: 6px;
+}
+/* The row contributes its cells to the subgrid rather than boxing them. */
+.factor-row { display: contents; }
 .factor-row .meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.35; }
 .factor-row .name { font-weight: 600; }
 
@@ -358,7 +377,15 @@ button.linky {
   display: flex; align-items: baseline; justify-content: flex-end; gap: 4px;
   font-variant-numeric: tabular-nums; font-weight: 600;
 }
-.factor-row .share { color: var(--text-muted); font-size: 12px; font-weight: 400; }
+/* The share reserves its widest value, so the weight beside it keeps a fixed
+   position. Right-aligned as a group alone, "1.0 8%" sat 7px right of
+   "3.0 23%" -- the numbers only lined up when the percentages happened to be
+   the same width. Reserved in `ch` rather than px so it holds if the font
+   changes; 4ch covers "100%". */
+.factor-row .share {
+  color: var(--text-muted); font-size: 12px; font-weight: 400;
+  min-width: 4ch; text-align: right;
+}
 
 /* Hard cutoff, inline to the right of the slider it belongs to. Deliberately
    quieter than the slider: a weight is the everyday control, a cutoff is the
@@ -383,8 +410,9 @@ button.linky {
 
 /* Commute-mode toggles, sitting under the commute weight slider. */
 .mode-row {
+  grid-column: 2 / -1;
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-  margin: 6px 0 2px; padding-left: 8px;
+  margin: 0; padding-left: 0;
 }
 .mode-chip {
   font: inherit; font-size: 12px; cursor: pointer;
@@ -422,7 +450,10 @@ button.action {
 button.action:hover { background: var(--accent-wash); }
 
 @media (max-width: 640px) {
-  .factor-row, .field-row { grid-template-columns: 1fr; gap: 6px; }
+  .field-row { grid-template-columns: 1fr; gap: 6px; }
+  /* Stacked: one column, so every subgrid cell gets its own line. */
+  .factor-grid, .factor-grid > * { grid-template-columns: 1fr; }
+  .mode-row { grid-column: 1 / -1; }
   .factor-row .weight-out { justify-content: flex-start; }
   /* Stacked, there is no column to hold open -- an invisible cell would just
      be a gap between the labels and the slider. */
