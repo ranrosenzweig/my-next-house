@@ -63,3 +63,81 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 ---
 
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
+
+---
+
+# Project instructions — my-next-house
+
+## 5. Validate a data source before building on it
+
+**This is the highest-value rule in this repo.** Every serious defect here has
+been a data source that loaded fine and was wrong. None were caught by tests,
+types, or review — only by checking the numbers against something independent.
+
+| Source | Looked fine | Actually |
+|---|---|---|
+| OpenStreetMap synagogues | 200 OK, real data | Ranked towns **backwards** (Jersey City 4, Livingston 1) |
+| Census ACS mean commute | free, 100% coverage | Correlated **−0.656** with NYC commute; ranked Princeton fastest |
+| Nearest-centroid POI join | plausible code | Hoboken got **3,333** amenities — Manhattan's |
+| FBI/DCJS crime | complete, current | Median **18 violent incidents per 5 years**; unusable at town scale |
+| Terminals as boardable stops | correct-looking | Scarsdale scored a "bus" commute that was a 30 km drive |
+
+The check that caught all of these was the same: **score the 11 towns in
+`data/curated/towns.csv` and compare against the researched columns.** That file
+is ground truth. Use it.
+
+Run `/verify-source` before wiring any new connector into `scripts/pipeline.ts`.
+
+### What verification means here
+
+Independent **data**, not a second opinion. A model reviewing its own reasoning
+would have approved every failure above; correlating against the researched
+figures rejected them in one step. Report numbers — correlation, coverage, mean
+error — never "looks reasonable".
+
+A **negative correlation is a rejection**, not a tuning problem.
+
+## 6. Known traps
+
+Hard-won; each cost real time more than once.
+
+- **PowerShell mangles quotes passed to native commands.** `git commit -m @'…'@`
+  breaks if the message contains double quotes; `gh pr create --body` breaks on
+  em-dashes at line start. Always use `git commit -F <file>` and
+  `gh pr create --body-file <file>`.
+- **React's server renderer splits adjacent JSX expressions** with `<!-- -->`
+  markers, fragmenting sentences like `{a} of {b} shown`. Build such strings as a
+  single template literal. This has bitten three times.
+- **Straight-line distance ignores the Hudson.** There is no crossing between the
+  GWB and the Tappan Zee, ~30 km apart. Anything geographic must account for it;
+  `westOfHudson()` exists in `scripts/commute.ts` and `scripts/amenities.ts`.
+- **Town names are not unique.** NJ has six Washington townships. Join on Census
+  **GEOID**, never on name. Where a source has no GEOID, resolve by name *and*
+  county, and leave ambiguous matches null rather than guessing.
+- **Never `Set-Content -Encoding utf8`** on a file already containing UTF-8 — it
+  double-encodes and produces mojibake. Rewrite the file with the Write tool.
+
+## 7. Missing data is never zero
+
+A factor a town lacks is dropped and the remaining weights rescaled; `coverage`
+reports how much was actually measured. Filters treat unknown as *not yet
+excluded*, so gaps never masquerade as criteria.
+
+The exception is a measurement that means "definitively bad": a town with no
+NYC-bound station gets a real large number, not null, because null renormalizes
+away and let Atlantic City shore towns rank near the top.
+
+## 8. Verify before claiming done
+
+`npm test` and `tsc` do not prove the app works. Before saying a change is done:
+
+```
+npm run pipeline    # data still builds
+npx tsc -b          # types hold
+npm test            # 40+ tests
+npx vite build      # production build
+```
+
+**There is no browser driver in this environment**, so UI layout is unverified.
+Two visual bugs have shipped because of it. Say so plainly rather than implying
+the UI was checked.
