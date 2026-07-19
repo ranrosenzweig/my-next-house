@@ -72,13 +72,30 @@ await page.goto(url, { waitUntil: 'networkidle' });
 await page.waitForSelector('.factor-row', { timeout: 20_000 });
 
 console.log('Results');
-const rowHeights = await page.$$eval('.factor-row', (rows) =>
-  rows.map((r) => Math.round(r.getBoundingClientRect().height)),
+// Measured on the cutoff cells, not on `.factor-row`: the row is
+// `display: contents` so it has no box and reports 0, which made this check
+// pass vacuously. The cells are what the collision inflated -- `.cutoff.empty`
+// picked up 40px of padding from the unrelated `.empty` rule and went to 80px
+// against 26px for the rest.
+const cutoff = await page.evaluate(() => {
+  const h = (sel) =>
+    [...document.querySelectorAll(sel)].map((e) => Math.round(e.getBoundingClientRect().height));
+  return { empty: h('.cutoff-empty'), filled: h('.cutoff:not(.cutoff-empty)') };
+});
+const px = (a) => (a.length === 0 ? 'none found' : `${[...new Set(a)].join('/')}px`);
+check(
+  cutoff.empty.length > 0 && Math.max(...cutoff.empty) <= Math.min(...cutoff.filled),
+  'the cutoff placeholder adds no height',
+  `placeholder ${px(cutoff.empty)}, real ${px(cutoff.filled)}`,
+);
+
+const metaHeights = await page.$$eval('.factor-row .meta', (els) =>
+  els.map((e) => Math.round(e.getBoundingClientRect().height)),
 );
 check(
-  new Set(rowHeights).size === 1,
-  'factor rows share one height',
-  `saw ${[...new Set(rowHeights)].join(', ')}px`,
+  new Set(metaHeights).size === 1,
+  'factor labels share one height',
+  `saw ${[...new Set(metaHeights)].join(', ')}px`,
 );
 
 // The label column is content-sized and shared across rows via subgrid. If
@@ -91,6 +108,18 @@ check(
   new Set(sliderLefts).size === 1,
   'sliders share one column',
   `starts at ${[...new Set(sliderLefts)].join(', ')}px`,
+);
+
+// The share reserves its width so the weight beside it holds position. Without
+// that, "1.0 8%" sits 7px right of "3.0 23%" and the numbers only line up when
+// the percentages happen to be equally wide.
+const weightLefts = await page.$$eval('.weight-out', (els) =>
+  els.map((e) => Math.round(e.children[0].getBoundingClientRect().left)),
+);
+check(
+  new Set(weightLefts).size === 1,
+  'weight numbers share one column',
+  `starts at ${[...new Set(weightLefts)].join(', ')}px`,
 );
 
 const overflow = await page.evaluate(() => ({

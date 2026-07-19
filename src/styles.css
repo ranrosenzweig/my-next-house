@@ -249,7 +249,9 @@ tbody tr:hover .factor-bar-fill { opacity: 1; }
 .note { color: var(--text-secondary); font-size: 13px; margin: 12px 2px 0; }
 /* Cap the measure. Full-width it was a single ~150-character line, well past
    the ~75 characters a reader tracks comfortably. */
-.weights .note { max-width: 78ch; }
+/* Capped measure, and clear of the first factor: at full width it was one
+   ~150-character line, and once wrapped it ran straight into "Schools". */
+.weights .note { max-width: 78ch; margin-bottom: 18px; }
 
 /* Towns are dropped twice over -- once by the search filters, once by the
    coverage floor. Both say so rather than silently showing a short list. */
@@ -375,7 +377,15 @@ button.linky {
   display: flex; align-items: baseline; justify-content: flex-end; gap: 4px;
   font-variant-numeric: tabular-nums; font-weight: 600;
 }
-.factor-row .share { color: var(--text-muted); font-size: 12px; font-weight: 400; }
+/* The share reserves its widest value, so the weight beside it keeps a fixed
+   position. Right-aligned as a group alone, "1.0 8%" sat 7px right of
+   "3.0 23%" -- the numbers only lined up when the percentages happened to be
+   the same width. Reserved in `ch` rather than px so it holds if the font
+   changes; 4ch covers "100%". */
+.factor-row .share {
+  color: var(--text-muted); font-size: 12px; font-weight: 400;
+  min-width: 4ch; text-align: right;
+}
 
 /* Hard cutoff, inline to the right of the slider it belongs to. Deliberately
    quieter than the slider: a weight is the everyday control, a cutoff is the
