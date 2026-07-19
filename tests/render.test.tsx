@@ -53,6 +53,7 @@ describeWithData('Results', () => {
       totalTowns={allTowns.length}
       onWeight={noop}
       onMin={noop}
+      onUi={noop}
       onCommuteModes={noop}
       onOpenSettings={noop}
     />,
@@ -100,6 +101,7 @@ describeWithData('Results', () => {
         totalTowns={allTowns.length}
         onWeight={noop}
         onMin={noop}
+        onUi={noop}
         onCommuteModes={noop}
         onOpenSettings={noop}
       />,
@@ -118,6 +120,7 @@ describeWithData('Results', () => {
         totalTowns={allTowns.length}
         onWeight={noop}
         onMin={noop}
+        onUi={noop}
         onCommuteModes={noop}
         onOpenSettings={noop}
       />,
@@ -201,6 +204,7 @@ describeWithData('Results', () => {
         totalTowns={allTowns.length}
         onWeight={noop}
         onMin={noop}
+        onUi={noop}
         onCommuteModes={noop}
         onOpenSettings={noop}
       />,
@@ -248,6 +252,7 @@ describeWithData('FactorWeights', () => {
       towns={ranked}
       onWeight={noop}
       onMin={noop}
+      onUi={noop}
       onCommuteModes={noop}
     />,
   );
@@ -318,6 +323,7 @@ describeWithData('FactorWeights', () => {
         towns={rankTowns(allTowns, zeroWeightCutoff)}
         onWeight={noop}
         onMin={noop}
+        onUi={noop}
         onCommuteModes={noop}
       />,
     );
@@ -417,6 +423,7 @@ describeWithData('FactorWeights', () => {
         towns={ranked}
         onWeight={noop}
         onMin={noop}
+        onUi={noop}
         onCommuteModes={noop}
       />,
     );

@@ -9,8 +9,10 @@ const STORAGE_KEY = 'my-next-house/config/v1';
 /**
  * Merge stored settings over the defaults rather than replacing them, so a
  * factor added in a later version still appears for someone with saved config.
+ *
+ * Exported so tests can run the real merge rather than a stand-in for it.
  */
-function hydrate(stored: string | null): AppConfig {
+export function hydrate(stored: string | null): AppConfig {
   if (!stored) return DEFAULT_CONFIG;
   try {
     const saved = JSON.parse(stored) as Partial<AppConfig>;
@@ -28,12 +30,13 @@ function hydrate(stored: string | null): AppConfig {
         factors[key] = { ...base, weight: spec.weight, min: spec.min };
       }
     }
+    const ui = { ...DEFAULT_CONFIG.ui, ...saved.ui };
     const search = { ...DEFAULT_CONFIG.search, ...saved.search };
     // Stored modes could be stale or empty; fall back rather than leave the
     // commute factor unscoreable.
     const modes = (search.commuteModes ?? []).filter((m) => COMMUTE_MODES.includes(m));
     search.commuteModes = modes.length > 0 ? modes : DEFAULT_CONFIG.search.commuteModes;
-    return { search, factors };
+    return { search, factors, ui };
   } catch {
     return DEFAULT_CONFIG;
   }
@@ -77,11 +80,23 @@ export function useConfig() {
     setConfig((c) => ({ ...c, search: { ...c.search, ...patch } }));
   }, []);
 
+  /**
+   * Any change to what is listed sends you back to page 1, unless the caller
+   * is setting the page itself. Otherwise a filter strands you on a page that
+   * no longer exists.
+   */
+  const setUi = useCallback((patch: Partial<AppConfig['ui']>) => {
+    setConfig((c) => ({
+      ...c,
+      ui: { ...c.ui, ...('page' in patch ? {} : { page: 1 }), ...patch },
+    }));
+  }, []);
+
   const setCommuteModes = useCallback((commuteModes: CommuteMode[]) => {
     setConfig((c) => ({ ...c, search: { ...c.search, commuteModes } }));
   }, []);
 
   const reset = useCallback(() => setConfig(DEFAULT_CONFIG), []);
 
-  return { config, setWeight, setMin, setTarget, setSearch, setCommuteModes, reset };
+  return { config, setWeight, setMin, setTarget, setSearch, setUi, setCommuteModes, reset };
 }

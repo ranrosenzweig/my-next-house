@@ -19,6 +19,8 @@ interface Props {
   towns: ScoredTown[];
   onWeight: (key: string, weight: number) => void;
   onMin: (key: string, min: number | undefined) => void;
+  /** Persists the collapsed state, which a tab switch would otherwise reset. */
+  onUi: (patch: Partial<AppConfig['ui']>) => void;
   onCommuteModes: (modes: CommuteMode[]) => void;
 }
 
@@ -67,7 +69,7 @@ function Cutoff({
 }
 
 /** Weight sliders. Lives on the results page so the effect is visible as you drag. */
-export function FactorWeights({ config, towns, onWeight, onMin, onCommuteModes }: Props) {
+export function FactorWeights({ config, towns, onWeight, onMin, onUi, onCommuteModes }: Props) {
   const entries = Object.entries(config.factors);
   const totalWeight = entries.reduce((sum, [, spec]) => sum + spec.weight, 0);
   const weighted = entries.filter(([, spec]) => spec.weight > 0).length;
@@ -98,7 +100,13 @@ export function FactorWeights({ config, towns, onWeight, onMin, onCommuteModes }
   };
 
   return (
-    <details className="weights" open>
+    // Controlled, so the state lives in the config and survives the unmount a
+    // tab switch causes. `onToggle` fires for clicks and for keyboard.
+    <details
+      className="weights"
+      open={config.ui.weightsOpen}
+      onToggle={(e) => onUi({ weightsOpen: e.currentTarget.open })}
+    >
       <summary>
         <span className="summary-title">Factor weights</span>
         {/* One template literal, not adjacent expressions: the server renderer

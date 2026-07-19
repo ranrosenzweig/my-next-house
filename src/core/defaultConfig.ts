@@ -21,6 +21,17 @@ export const DEFAULT_CONFIG: AppConfig = {
     /** Train only by default — it is the mode with real, validated schedule data. */
     commuteModes: ['train'],
   },
+  ui: {
+    // Open by default: a table below a collapsed panel invites reading the
+    // ranking without knowing what shaped it.
+    weightsOpen: true,
+    showUnranked: false,
+    rowsPerPage: 50,
+    page: 1,
+    sortKey: 'score',
+    sortDesc: true,
+    query: '',
+  },
   factors: {
     school_quality: {
       mode: 'higher_better', weight: 3,
