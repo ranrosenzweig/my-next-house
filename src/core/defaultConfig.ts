@@ -42,6 +42,11 @@ export const DEFAULT_CONFIG: AppConfig = {
       label: 'Home price', short: 'Price',
       source: 'Zillow ZHVI — measured',
     },
+    amenity_count: {
+      mode: 'higher_better', weight: 1,
+      label: 'Walkable amenities', short: 'Walkable',
+      source: 'OpenStreetMap — places within 1.5 km of the centre',
+    },
     healthcare_index: {
       mode: 'higher_better', weight: 1,
       label: 'Healthcare', short: 'Health',
@@ -70,6 +75,7 @@ export const COMMUTE_SOURCE: Record<string, { label: string; source: string }> =
 
 export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
   school_quality: (v) => `${v.toFixed(0)}%`,
+  amenity_count: (v) => v.toFixed(0),
   jewish_community: (v) => `${v.toFixed(0)}%`,
   commute_minutes: (v) => `${v.toFixed(0)} min`,
   median_home_price: (v) => `$${(v / 1000).toFixed(0)}k`,

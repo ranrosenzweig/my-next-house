@@ -54,6 +54,7 @@ Census key stays in Node and never reaches the bundle.
 | Commute — train | GTFS (NJT, Metro-North, LIRR, PATH) | measured — 100% |
 | Commute — bus | GTFS (NJ Transit only) | measured — NJ-focused |
 | Commute — car | distance estimate, not routed | **estimate** |
+| Walkable amenities | OpenStreetMap POIs | measured — 100% |
 | Jewish community | Berman Jewish DataBank | **curated — no API exists** |
 | Healthcare | CMS Care Compare + RWJF rankings | **curated — pending** |
 
@@ -133,6 +134,33 @@ Known limits:
 Curated values live in [`data/curated/towns.csv`](data/curated/towns.csv) and
 cover 11 seed towns. Everything else is scored on measured factors alone and
 flagged as low coverage.
+
+### Walkable amenities
+
+The other factors all rate a town as somewhere to *raise children*; none of them
+separate Hoboken from Livingston as somewhere to *live*. This one counts places
+you would walk to — restaurants, cafés, bars, pubs, supermarkets, bakeries —
+within 1.5 km of the town centroid.
+
+Counted by radius rather than per capita inside the municipal boundary: it needs
+no boundary polygons, and it measures what people mean by walkable (what you can
+reach on foot) rather than a town-wide average a single dense corner could carry.
+
+It validates against the obvious cases:
+
+```
+Hoboken 185 · Morristown 67 · Ridgewood 66 · Montclair 56
+Tenafly 12 · Glen Rock 5 · Livingston 3 · West Orange 1
+```
+
+Assigning each POI to its *nearest town centroid* was tried first and failed
+badly. New York City's centroid sits out in Brooklyn, so Midtown restaurants were
+nearer to Hoboken's centroid than to their own city's — Hoboken came out with
+3,333 amenities. POIs across the Hudson are now excluded outright.
+
+Known limit: the centroid is not always the downtown. Jersey City scores 23,
+low for its size, because its centroid falls in a mid-island residential stretch
+rather than on Grove Street.
 
 ### Why Jewish community is hand-curated
 
