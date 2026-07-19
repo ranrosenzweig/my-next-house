@@ -89,6 +89,18 @@ check(overflow.scroll <= overflow.client, 'page does not scroll sideways', `${ov
 
 check((await page.$$('tbody tr')).length > 0, 'the results table has rows');
 
+// The map plots only the top N, so the default view must show that many marks,
+// not the ~300 towns that overlapped into a blob before.
+await page.waitForSelector('.leaflet-container');
+const defaultMarks = await page.$$eval('.leaflet-interactive', (e) => e.length);
+check(defaultMarks === 50, 'the map plots the top 50 by default', `${defaultMarks} marks`);
+
+await page.selectOption('.map-limit select', '25');
+await page.waitForTimeout(400);
+const after25 = await page.$$eval('.leaflet-interactive', (e) => e.length);
+check(after25 === 25, 'the map-limit control changes how many are plotted', `${after25} marks`);
+await page.selectOption('.map-limit select', '50');
+
 for (const [tab, landmark] of [
   ['Glossary', '.factor-doc'],
   ['Settings', '#maxCommute'],

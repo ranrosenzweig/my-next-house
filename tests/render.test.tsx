@@ -437,7 +437,7 @@ describeWithData('FactorWeights', () => {
 describeWithData('TownMap legend', () => {
   // Effects never run under renderToString, so no Leaflet map is built here --
   // but the legend is plain markup and renders, which is what regressed.
-  const html = renderToString(<TownMap towns={ranked} />);
+  const html = renderToString(<TownMap towns={ranked} limit={0} onLimit={noop} />);
 
   it('brackets the colour ramp with its endpoints, in order', () => {
     const label = html.indexOf('legend-label');
@@ -457,7 +457,22 @@ describeWithData('TownMap legend', () => {
   });
 
   it('says how many towns are actually plotted', () => {
-    expect(html).toMatch(/\d+ of \d+ shown/);
+    // limit=0 plots all, so the count reads "N of M mapped", not a "best of".
+    expect(html).toMatch(/\d+ of \d+ mapped/);
+  });
+
+  it('offers the map-limit choices', () => {
+    expect(html).toContain('aria-label="How many towns to map"');
+    for (const n of ['25', '50', '100']) expect(html).toContain(`value="${n}"`);
+    expect(html).toContain('>All</option>');
+  });
+
+  it('says "N best of M" when the map is limited below what it could plot', () => {
+    const limited = renderToString(<TownMap towns={ranked} limit={50} onLimit={noop} />);
+    const scored = ranked.filter((t) => t.lat !== null && t.score !== null).length;
+    // Only meaningful if there are more scored towns than the cap.
+    expect(scored).toBeGreaterThan(50);
+    expect(limited).toContain(`50 best of ${scored.toLocaleString()} mapped — the rest are in the table`);
   });
 });
 

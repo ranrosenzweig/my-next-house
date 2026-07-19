@@ -42,6 +42,22 @@ export function hydrate(stored: string | null): AppConfig {
   }
 }
 
+/** The ui fields that change which rows the table lists, and in what order. */
+const ROW_KEYS = ['query', 'showUnranked', 'rowsPerPage', 'sortKey', 'sortDesc'] as const;
+
+/**
+ * Whether a ui change should send the table back to page 1.
+ *
+ * A change to what is listed must, or a filter strands you on a page that no
+ * longer exists. A change that does not touch the table -- the map limit, the
+ * weights panel -- must not, or adjusting the map yanks you off the row you
+ * were reading. Exported so the rule is tested directly rather than through the
+ * hook.
+ */
+export function resetsPage(patch: Partial<AppConfig['ui']>): boolean {
+  return Object.keys(patch).some((k) => (ROW_KEYS as readonly string[]).includes(k));
+}
+
 export function useConfig() {
   const [config, setConfig] = useState<AppConfig>(() =>
     hydrate(typeof localStorage === 'undefined' ? null : localStorage.getItem(STORAGE_KEY)),
@@ -80,15 +96,10 @@ export function useConfig() {
     setConfig((c) => ({ ...c, search: { ...c.search, ...patch } }));
   }, []);
 
-  /**
-   * Any change to what is listed sends you back to page 1, unless the caller
-   * is setting the page itself. Otherwise a filter strands you on a page that
-   * no longer exists.
-   */
   const setUi = useCallback((patch: Partial<AppConfig['ui']>) => {
     setConfig((c) => ({
       ...c,
-      ui: { ...c.ui, ...('page' in patch ? {} : { page: 1 }), ...patch },
+      ui: { ...c.ui, ...patch, ...(resetsPage(patch) ? { page: 1 } : {}) },
     }));
   }, []);
 
