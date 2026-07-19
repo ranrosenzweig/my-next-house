@@ -4,12 +4,13 @@ import {
   applyCommuteModes,
   composite,
   explainExclusions,
+  explainScore,
   normalize,
   percentileRank,
   rankTowns,
 } from '../src/core/score';
 import { DEFAULT_CONFIG } from '../src/core/defaultConfig';
-import type { AppConfig, Factors, Town } from '../src/core/types';
+import type { AppConfig, Factors, ScoredTown, Town } from '../src/core/types';
 
 const hi = (weight: number): Factors[string] =>
   ({ mode: 'higher_better', weight, label: '', source: '' });
@@ -305,5 +306,84 @@ describe('factor cutoffs', () => {
     const cut = rankTowns(wide, withMin(50));
     expect(cut).toHaveLength(2);
     expect(cut[cut.length - 1]!.normalized.school_quality).toBe(5); // 1 of 2, not 3.33
+  });
+});
+
+describe('explainScore: where a score comes from', () => {
+  // The ground-truth set scores every town at full coverage, so it exercises
+  // the all-present case; a hand-built town covers the missing-data case.
+  const ranked = rankTowns(GROUND_TRUTH, CONFIG);
+
+  it('contributions sum to the score, for every town', () => {
+    for (const t of ranked) {
+      const { contributions } = explainScore(t, CONFIG.factors);
+      const sum = contributions.reduce((s, c) => s + c.contribution, 0);
+      expect(Math.round(sum * 100) / 100, t.town).toBe(t.score);
+    }
+  });
+
+  it('the shown points sum to the shown score exactly, for every town', () => {
+    // Rounding each contribution independently drifts a cent or two from the
+    // score; apportionment must make the visible column add up to the total.
+    for (const t of ranked) {
+      const { contributions } = explainScore(t, CONFIG.factors);
+      const shown = contributions.reduce((s, c) => s + c.points, 0);
+      expect(Math.round(shown * 100) / 100, t.town).toBe(t.score);
+    }
+  });
+
+  it('keeps each shown point within a cent of the true contribution', () => {
+    for (const c of explainScore(ranked[0]!, CONFIG.factors).contributions) {
+      expect(Math.abs(c.points - c.contribution)).toBeLessThanOrEqual(0.01 + 1e-9);
+    }
+  });
+
+  it('shares sum to 1 and are the renormalized weights', () => {
+    const t = ranked[0]!;
+    const { contributions } = explainScore(t, CONFIG.factors);
+    const shareSum = contributions.reduce((s, c) => s + c.share, 0);
+    expect(shareSum).toBeCloseTo(1, 10);
+    // Full coverage here, so each share is the nominal weight over the total.
+    const total = Object.values(CONFIG.factors).reduce((s, f) => s + f.weight, 0);
+    for (const c of contributions) expect(c.share).toBeCloseTo(c.weight / total, 10);
+  });
+
+  it('orders factors by contribution, largest first', () => {
+    const { contributions } = explainScore(ranked[0]!, CONFIG.factors);
+    const points = contributions.map((c) => c.contribution);
+    expect(points).toEqual([...points].sort((a, b) => b - a));
+  });
+
+  it('lists a missing factor rather than scoring it, and rescales the rest', () => {
+    // One town with no home-price value: its weight (2) leaves the denominator,
+    // so the surviving factors' shares rise to fill it.
+    const towns: Town[] = [
+      { geoid: 'a', town: 'A', state: 'NJ', county: null, lat: null, lon: null,
+        values: { school_quality: 90, jewish_community: 80, commute_minutes: 30,
+                  median_home_price: null, healthcare_index: 7, household_income: 90_000 } },
+      { geoid: 'b', town: 'B', state: 'NJ', county: null, lat: null, lon: null,
+        values: { school_quality: 50, jewish_community: 40, commute_minutes: 50,
+                  median_home_price: 900_000, healthcare_index: 5, household_income: 70_000 } },
+    ];
+    const [a] = rankTowns(towns, { ...CONFIG, search: { ...CONFIG.search, minCoverage: 0 } });
+    const { contributions, missing } = explainScore(a!, CONFIG.factors);
+    expect(missing).toContain('median_home_price');
+    expect(contributions.some((c) => c.key === 'median_home_price')).toBe(false);
+    // Shares still sum to 1 across the surviving factors. Total weight is 11.5;
+    // home price (2) drops out, so schools' share rises to 3/9.5.
+    expect(contributions.find((c) => c.key === 'school_quality')!.share).toBeCloseTo(3 / 9.5, 6);
+    expect(contributions.reduce((s, c) => s + c.share, 0)).toBeCloseTo(1, 10);
+    const sum = contributions.reduce((s, c) => s + c.contribution, 0);
+    expect(Math.round(sum * 100) / 100).toBe(a!.score);
+  });
+
+  it('returns nothing to explain for an unscored town', () => {
+    const t: ScoredTown = {
+      geoid: 'x', town: 'X', state: 'NJ', county: null, lat: null, lon: null,
+      values: {}, score: null, coverage: 0, ranked: false, normalized: {},
+    };
+    const { contributions, missing } = explainScore(t, CONFIG.factors);
+    expect(contributions).toEqual([]);
+    expect(missing).toEqual(Object.keys(CONFIG.factors));
   });
 });

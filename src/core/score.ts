@@ -90,6 +90,88 @@ export function normalize(values: readonly Measure[], spec: Factors[string]): Me
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+export interface FactorContribution {
+  key: FactorKey;
+  /** This factor's 0-10 rank strength for the town. */
+  normalized: number;
+  weight: number;
+  /** Weight as a fraction of the weight actually applied; the shares sum to 1. */
+  share: number;
+  /** `share * normalized`: the exact points this factor puts into the score. */
+  contribution: number;
+  /**
+   * `contribution` rounded to two decimals, apportioned so the shown points sum
+   * exactly to the shown score. Rounding each independently lost a cent or two
+   * against the score, which reads as the breakdown contradicting the total.
+   */
+  points: number;
+}
+
+/**
+ * Round each contribution to a cent, distributing the leftover so the rounded
+ * points sum to the rounded score -- largest-remainder apportionment, the same
+ * reason the filter breakdown makes its parts sum to the whole.
+ */
+function apportionPoints(contributions: readonly { contribution: number }[], score: number): number[] {
+  const target = Math.round(score * 100);
+  const cents = contributions.map((c) => c.contribution * 100);
+  const floors = cents.map(Math.floor);
+  let residual = target - floors.reduce((s, n) => s + n, 0);
+
+  // Hand the spare cents to the largest fractional remainders first.
+  const order = cents
+    .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+    .sort((a, b) => b.frac - a.frac);
+  const out = [...floors];
+  for (let k = 0; k < residual && k < order.length; k++) out[order[k]!.i]!++;
+  return out.map((n) => n / 100);
+}
+
+export interface ScoreExplanation {
+  /** Present factors, largest contribution first -- the answer to "why here". */
+  contributions: FactorContribution[];
+  /** Factors with no value for this town: dropped from the mean, not scored zero. */
+  missing: FactorKey[];
+}
+
+/**
+ * Decompose a town's score into what each factor put into it.
+ *
+ * The score is a weighted mean over the factors the town actually has, so a
+ * factor's contribution is its rank times its *renormalized* share -- the
+ * nominal weight divided by the weight applied, not the weight over all
+ * factors. A town missing home price has every other factor's share rise to
+ * fill the gap, and this is where that becomes visible. The contributions sum
+ * to the score by construction; `explainScore` in the tests pins that.
+ */
+export function explainScore(town: ScoredTown, factors: Factors): ScoreExplanation {
+  const keys = Object.keys(factors);
+  const missing: FactorKey[] = [];
+  let appliedWeight = 0;
+
+  for (const key of keys) {
+    const v = town.normalized[key] ?? null;
+    if (v === null) missing.push(key);
+    else appliedWeight += factors[key]!.weight;
+  }
+
+  if (appliedWeight === 0) return { contributions: [], missing };
+
+  const raw = keys
+    .filter((k) => (town.normalized[k] ?? null) !== null)
+    .map((key) => {
+      const normalized = town.normalized[key]!;
+      const weight = factors[key]!.weight;
+      const share = weight / appliedWeight;
+      return { key, normalized, weight, share, contribution: share * normalized };
+    })
+    .sort((a, b) => b.contribution - a.contribution);
+
+  const points = apportionPoints(raw, town.score ?? 0);
+  const contributions = raw.map((c, i) => ({ ...c, points: points[i]! }));
+  return { contributions, missing };
+}
+
 /**
  * Weighted mean of normalized factors, renormalizing around missing data.
  *

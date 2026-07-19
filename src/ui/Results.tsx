@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 
 import { formatFactor } from '../core/defaultConfig';
-import { FACTOR_FILTER, type Exclusions } from '../core/score';
+import { explainScore, FACTOR_FILTER, type Exclusions } from '../core/score';
 import type { AppConfig, CommuteMode, Measure, ScoredTown } from '../core/types';
 import { FactorWeights } from './FactorWeights';
 import { TownMap } from './TownMap';
@@ -60,6 +60,17 @@ export function Results({
   const sort = { key: config.ui.sortKey as SortKey, desc: config.ui.sortDesc };
   const setPage = (next: number) => onUi({ page: next });
   const factorKeys = Object.keys(config.factors);
+
+  // Which rows have their score breakdown open. Transient local state, not
+  // persisted: this is exploration, not a saved preference, and a stale
+  // expansion after a filter change would point at a row that may be gone.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggleRow = (geoid: string) =>
+    setExpanded((s) => {
+      const next = new Set(s);
+      next.has(geoid) ? next.delete(geoid) : next.add(geoid);
+      return next;
+    });
 
   /**
    * Rank is fixed to the score order, not the current sort. Sorting by price
@@ -261,45 +272,66 @@ export function Results({
                 </tr>
               </thead>
               <tbody>
-                {shown.map((t) => (
-                  <tr key={t.geoid} className={t.ranked ? undefined : 'unranked'}>
-                    <td className="rank-col">{rankByGeoid.get(t.geoid) ?? '—'}</td>
-                    <td className="town-cell">
-                      {/*
-                        A button when there is a note to reveal: the popover was
-                        CSS-hover-only, so keyboard and touch users could not
-                        read the curated research at all. Plain text otherwise --
-                        nothing to focus means nothing in the tab order.
-                      */}
-                      {t.notes ? (
-                        <button type="button" className="has-note">
-                          {t.town}
-                          <span className="note-pop" role="tooltip">
-                            {t.notes}
-                          </span>
-                        </button>
-                      ) : (
-                        t.town
+                {shown.map((t) => {
+                  const open = expanded.has(t.geoid);
+                  return (
+                    <Fragment key={t.geoid}>
+                      <tr className={t.ranked ? undefined : 'unranked'}>
+                        <td className="rank-col">{rankByGeoid.get(t.geoid) ?? '—'}</td>
+                        <td className="town-cell">
+                          {/* The town name toggles its score breakdown; a
+                              curated note, when present, sits behind its own
+                              focusable control so both stay keyboard-reachable. */}
+                          <button
+                            type="button"
+                            className="town-toggle"
+                            aria-expanded={open}
+                            aria-controls={`why-${t.geoid}`}
+                            onClick={() => toggleRow(t.geoid)}
+                            disabled={t.score === null}
+                          >
+                            <span className="town-caret" aria-hidden="true">
+                              {open ? '▾' : '▸'}
+                            </span>
+                            {t.town}
+                          </button>
+                          {t.notes && (
+                            <button type="button" className="has-note" aria-label={`Note on ${t.town}`}>
+                              <span aria-hidden="true">ⓘ</span>
+                              <span className="note-pop" role="tooltip">
+                                {t.notes}
+                              </span>
+                            </button>
+                          )}
+                          <span className="state-tag">{t.state}</span>
+                        </td>
+                        <td className="county-cell">{t.county?.replace(/ County$/, '') ?? '—'}</td>
+                        <td>
+                          <ScoreMeter score={t.score} />
+                        </td>
+                        {factorKeys.map((key) => (
+                          <td key={key} className="numeric">
+                            <FactorCell
+                              text={formatFactor(key, t.values[key] ?? null)}
+                              strength={t.normalized[key] ?? null}
+                            />
+                          </td>
+                        ))}
+                        <td className="numeric">
+                          <Coverage value={t.coverage} />
+                        </td>
+                      </tr>
+                      {open && (
+                        <tr className="why-row">
+                          <td />
+                          <td id={`why-${t.geoid}`} colSpan={factorKeys.length + 4}>
+                            <ScoreBreakdown town={t} config={config} />
+                          </td>
+                        </tr>
                       )}
-                      <span className="state-tag">{t.state}</span>
-                    </td>
-                    <td className="county-cell">{t.county?.replace(/ County$/, '') ?? '—'}</td>
-                    <td>
-                      <ScoreMeter score={t.score} />
-                    </td>
-                    {factorKeys.map((key) => (
-                      <td key={key} className="numeric">
-                        <FactorCell
-                          text={formatFactor(key, t.values[key] ?? null)}
-                          strength={t.normalized[key] ?? null}
-                        />
-                      </td>
-                    ))}
-                    <td className="numeric">
-                      <Coverage value={t.coverage} />
-                    </td>
-                  </tr>
-                ))}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -366,6 +398,57 @@ function FilterNote({
         Adjust filters
       </button>
     </p>
+  );
+}
+
+/**
+ * Why a town scores what it does: the factors that built the number, each
+ * with its rank strength, its renormalized share of the weight, and the points
+ * it puts into the score. The points sum to the score by construction. Missing
+ * factors are named as dropped, not shown as zero -- the same honesty the
+ * ranking itself keeps.
+ */
+function ScoreBreakdown({ town, config }: { town: ScoredTown; config: AppConfig }) {
+  const { contributions, missing } = explainScore(town, config.factors);
+  const label = (key: string) => config.factors[key]?.label ?? key;
+
+  return (
+    <div className="why">
+      <div className="why-head">
+        {`Why ${town.town} scores ${town.score?.toFixed(2)} — each factor's rank, your weight on it, and the points it adds`}
+      </div>
+      <ul className="why-list">
+        {contributions.map((c) => (
+          <li key={c.key}>
+            <span className="why-name">{label(c.key)}</span>
+            <span className="why-strength">
+              <span className="factor-bar" aria-hidden="true">
+                <span
+                  className="factor-bar-fill"
+                  style={{ width: `${Math.max(2, c.normalized * 10)}%` }}
+                />
+              </span>
+              <span className="why-norm">{c.normalized.toFixed(1)}</span>
+            </span>
+            <span className="why-share">{`${Math.round(c.share * 100)}% of weight`}</span>
+            <span className="why-points">{`+${c.points.toFixed(2)}`}</span>
+          </li>
+        ))}
+        {contributions.length > 0 && (
+          <li className="why-total">
+            <span className="why-name">Score</span>
+            <span />
+            <span />
+            <span className="why-points">{town.score?.toFixed(2)}</span>
+          </li>
+        )}
+      </ul>
+      {missing.length > 0 && (
+        <div className="why-missing">
+          {`No data, so dropped and the weight rescaled: ${missing.map(label).join(', ')}.`}
+        </div>
+      )}
+    </div>
   );
 }
 
