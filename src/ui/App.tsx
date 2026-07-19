@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { applyCommuteModes, explainExclusions, rankTowns } from '../core/score';
 import type { Town } from '../core/types';
-import { Factors } from './Factors';
+import { Glossary } from './Glossary';
 import { Results } from './Results';
 import { Settings } from './Settings';
 import { useConfig } from './useConfig';
@@ -12,7 +12,7 @@ interface Dataset {
   towns: Town[];
 }
 
-type Tab = 'results' | 'factors' | 'settings';
+type Tab = 'results' | 'glossary' | 'settings';
 
 export function App() {
   const { config, setWeight, setMin, setTarget, setSearch, setCommuteModes, reset } = useConfig();
@@ -65,8 +65,8 @@ export function App() {
         <button role="tab" aria-selected={tab === 'results'} onClick={() => setTab('results')}>
           Results
         </button>
-        <button role="tab" aria-selected={tab === 'factors'} onClick={() => setTab('factors')}>
-          Factors
+        <button role="tab" aria-selected={tab === 'glossary'} onClick={() => setTab('glossary')}>
+          Glossary
         </button>
         <button role="tab" aria-selected={tab === 'settings'} onClick={() => setTab('settings')}>
           Settings
@@ -103,7 +103,7 @@ export function App() {
       )}
       {/* Given the ranked set, so coverage and the peer count are the real ones
           the scorer used rather than a description of them. */}
-      {data && tab === 'factors' && <Factors config={config} towns={ranked} />}
+      {data && tab === 'glossary' && <Glossary config={config} towns={ranked} />}
       {data && tab === 'settings' && (
         <Settings config={config} onTarget={setTarget} onSearch={setSearch} onReset={reset} />
       )}

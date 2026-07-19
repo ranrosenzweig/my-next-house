@@ -26,7 +26,7 @@ function direction(key: string, spec: FactorSpec): string {
   return `Closest to ${formatFactor(key, spec.target)} scores highest — neither the cheapest nor the dearest.`;
 }
 
-export function Factors({ config, towns }: Props) {
+export function Glossary({ config, towns }: Props) {
   const entries = Object.entries(config.factors);
   const totalWeight = entries.reduce((sum, [, spec]) => sum + spec.weight, 0);
   const peers = towns.length;

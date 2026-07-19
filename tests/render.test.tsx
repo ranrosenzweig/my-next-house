@@ -13,7 +13,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../src/core/defaultConfig';
 import { applyCommuteModes, explainExclusions, rankTowns } from '../src/core/score';
 import type { Town } from '../src/core/types';
-import { Factors } from '../src/ui/Factors';
+import { App } from '../src/ui/App';
+import { Glossary } from '../src/ui/Glossary';
 import { FactorWeights } from '../src/ui/FactorWeights';
 import { Results } from '../src/ui/Results';
 import { Settings } from '../src/ui/Settings';
@@ -473,7 +474,7 @@ describe('Settings', () => {
   });
 });
 
-describeWithData('Factors', () => {
+describeWithData('Glossary', () => {
   const withCutoff = {
     ...DEFAULT_CONFIG,
     factors: {
@@ -482,7 +483,7 @@ describeWithData('Factors', () => {
     },
   };
   const scored = rankTowns(allTowns, withCutoff);
-  const html = renderToString(<Factors config={withCutoff} towns={scored} />);
+  const html = renderToString(<Glossary config={withCutoff} towns={scored} />);
 
   it('documents every factor, none omitted', () => {
     const docs = (html.match(/class="factor-doc"/g) ?? []).length;
@@ -533,5 +534,21 @@ describeWithData('Factors', () => {
 
   it('keeps its derived sentences unfragmented by the server renderer', () => {
     expect(html).not.toContain('<!-- -->');
+  });
+});
+
+describe('App tabs', () => {
+  // Effects never run under renderToString, so the fetch does not fire and the
+  // app renders its loading state -- enough to see the tab bar.
+  const html = renderToString(<App />);
+
+  it('offers exactly three tabs, in order', () => {
+    const labels = [...html.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((m) => m[1]!.trim());
+    expect(labels).toEqual(['Results', 'Glossary', 'Settings']);
+  });
+
+  it('opens on Results', () => {
+    expect(html).toMatch(/role="tab" aria-selected="true"[^>]*>Results/);
+    expect((html.match(/aria-selected="true"/g) ?? []).length).toBe(1);
   });
 });
