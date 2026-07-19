@@ -131,7 +131,11 @@ export function Results({
       />
 
       <div className="panel map-panel">
-        <TownMap towns={filtered} />
+        <TownMap
+          towns={filtered}
+          limit={config.ui.mapLimit}
+          onLimit={(mapLimit) => onUi({ mapLimit })}
+        />
       </div>
 
       <div className="panel">

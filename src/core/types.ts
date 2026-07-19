@@ -110,6 +110,12 @@ export interface UiState {
   sortDesc: boolean;
   /** Town or county search text. */
   query: string;
+  /**
+   * How many towns the map plots, highest score first. The full result set
+   * overlaps into an unreadable mass around NYC; the rest stay in the table.
+   * 0 means all -- the escape hatch back to plotting everything.
+   */
+  mapLimit: number;
 }
 
 export interface AppConfig {

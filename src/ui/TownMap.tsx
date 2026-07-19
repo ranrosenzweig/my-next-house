@@ -30,11 +30,18 @@ function prefersDark(): boolean {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
 }
 
+/** Map-limit choices; 0 is the escape hatch back to every town. */
+const MAP_LIMITS = [25, 50, 100, 0] as const;
+const limitLabel = (n: number) => (n === 0 ? 'All' : String(n));
+
 interface Props {
   towns: ScoredTown[];
+  /** How many towns to plot, highest score first. 0 plots all. */
+  limit: number;
+  onLimit: (limit: number) => void;
 }
 
-export function TownMap({ towns }: Props) {
+export function TownMap({ towns, limit, onLimit }: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
@@ -43,6 +50,16 @@ export function TownMap({ towns }: Props) {
     () => towns.filter((t) => t.lat !== null && t.lon !== null && t.score !== null),
     [towns],
   );
+
+  /**
+   * The highest-scoring `limit` towns. Sorted here rather than trusting the
+   * incoming order, so the map plots the best regardless of the table's sort.
+   * 300+ pins overlap into a mass around NYC; the rest stay in the table.
+   */
+  const shown = useMemo(() => {
+    const byScore = [...plottable].sort((a, b) => b.score! - a.score!);
+    return limit > 0 ? byScore.slice(0, limit) : byScore;
+  }, [plottable, limit]);
 
   useEffect(() => {
     if (!holder.current || map.current) return;
@@ -62,16 +79,18 @@ export function TownMap({ towns }: Props) {
     if (!map.current || !layer.current) return;
     layer.current.clearLayers();
 
-    for (const town of plottable) {
+    for (const town of shown) {
       const score = town.score!;
       L.circleMarker([town.lat!, town.lon!], {
-        radius: 7,
-        // Fill carries the score; radius is constant so magnitude is not
-        // encoded twice. The ring keeps overlapping markers separable.
+        // 5, not 7: at the top-50 view the denser pockets (lower Westchester,
+        // central Nassau) still touched -- 20 overlapping pairs at 7, 9 at 5,
+        // measured. Radius is constant, so magnitude is not encoded twice; the
+        // white ring keeps neighbours separable at this size.
+        radius: 5,
         fillColor: RAMP[bucket(score)],
         fillOpacity: 0.9,
         color: '#fcfcfb',
-        weight: 2,
+        weight: 1.5,
       })
         .bindTooltip(
           `<strong>${town.town}</strong> <span style="opacity:.6">${town.state}</span><br>` +
@@ -81,11 +100,11 @@ export function TownMap({ towns }: Props) {
         .addTo(layer.current);
     }
 
-    if (plottable.length > 0) {
-      const bounds = L.latLngBounds(plottable.map((t) => [t.lat!, t.lon!] as [number, number]));
+    if (shown.length > 0) {
+      const bounds = L.latLngBounds(shown.map((t) => [t.lat!, t.lon!] as [number, number]));
       map.current.fitBounds(bounds, { padding: [36, 36], maxZoom: 11 });
     }
-  }, [plottable]);
+  }, [shown]);
 
   return (
     <div className="map-block">
@@ -105,11 +124,27 @@ export function TownMap({ towns }: Props) {
         </span>
         <span className="legend-end">10</span>
         <span className="spacer" />
+        <label className="map-limit">
+          Show
+          <select
+            value={limit}
+            onChange={(e) => onLimit(Number(e.target.value))}
+            aria-label="How many towns to map"
+          >
+            {MAP_LIMITS.map((n) => (
+              <option key={n} value={n}>
+                {limitLabel(n)}
+              </option>
+            ))}
+          </select>
+        </label>
         {/* One template literal: adjacent JSX expressions get split by comment
             markers in the server renderer, fragmenting the sentence. */}
         <span className="count">
-          {`${plottable.length.toLocaleString()} of ${towns.length.toLocaleString()} shown` +
-            (plottable.length < towns.length ? ' — the rest have no score yet' : '')}
+          {shown.length < plottable.length
+            ? `${shown.length.toLocaleString()} best of ${plottable.length.toLocaleString()} mapped — the rest are in the table`
+            : `${shown.length.toLocaleString()} of ${towns.length.toLocaleString()} mapped` +
+              (plottable.length < towns.length ? ' — the rest have no score yet' : '')}
         </span>
       </div>
     </div>

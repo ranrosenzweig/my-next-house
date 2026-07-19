@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../src/core/defaultConfig';
 import type { AppConfig } from '../src/core/types';
 import { FactorWeights } from '../src/ui/FactorWeights';
-import { hydrate } from '../src/ui/useConfig';
+import { hydrate, resetsPage } from '../src/ui/useConfig';
 
 const STORAGE_KEY = 'my-next-house/config/v1';
 const noop = () => {};
@@ -65,6 +65,7 @@ describe('config round trip', () => {
       sortKey: 'median_home_price',
       sortDesc: false,
       query: 'bergen',
+      mapLimit: 100,
     };
     expect(roundTrip(arranged).ui).toEqual(arranged);
   });
@@ -85,5 +86,27 @@ describe('config round trip', () => {
   it('falls back to defaults on unparseable storage', () => {
     expect(hydrate('{not json').ui).toEqual(DEFAULT_CONFIG.ui);
     expect(hydrate(null).ui).toEqual(DEFAULT_CONFIG.ui);
+  });
+});
+
+describe('resetsPage: only a change to the listed rows returns to page 1', () => {
+  it('resets for a filter, search, sort, or page-size change', () => {
+    for (const patch of [
+      { query: 'summit' },
+      { showUnranked: true },
+      { rowsPerPage: 100 },
+      { sortKey: 'median_home_price' },
+      { sortDesc: false },
+    ] as const) {
+      expect(resetsPage(patch), JSON.stringify(patch)).toBe(true);
+    }
+  });
+
+  it('does not reset for the map limit or the weights panel', () => {
+    // Adjusting the map or collapsing the panel must not yank the reader off
+    // the row they were on.
+    expect(resetsPage({ mapLimit: 25 })).toBe(false);
+    expect(resetsPage({ weightsOpen: false })).toBe(false);
+    expect(resetsPage({ page: 4 })).toBe(false);
   });
 });
