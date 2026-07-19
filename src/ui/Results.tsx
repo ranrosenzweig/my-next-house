@@ -203,6 +203,14 @@ export function Results({
           </p>
         )}
 
+        {towns.length > 0 && (
+          // One template literal: adjacent JSX expressions get split by comment
+          // markers in the server renderer, fragmenting the sentence.
+          <p className="score-note">
+            {`Scores are relative. Each town is ranked against the ${towns.length.toLocaleString()} that match your filters, so 10 is the best of these — not an absolute rating. Change a filter or a cutoff and every score moves.`}
+          </p>
+        )}
+
         {shown.length === 0 ? (
           <div className="empty">
             No towns match.{' '}
@@ -227,7 +235,14 @@ export function Results({
                   <th className="rank-col" title="Rank by score">#</th>
                   <Th label="Town" sortKey="town" sort={sort} onSort={toggleSort} />
                   <Th label="County" sortKey="county" sort={sort} onSort={toggleSort} />
-                  <Th label="Score" sortKey="score" sort={sort} onSort={toggleSort} numeric />
+                  <Th
+                    label="Score"
+                    title="Percentile rank against the towns matching your filters — not an absolute rating"
+                    sortKey="score"
+                    sort={sort}
+                    onSort={toggleSort}
+                    numeric
+                  />
                   {factorKeys.map((key) => (
                     <Th
                       key={key}
@@ -467,7 +482,12 @@ function ScoreMeter({ score }: { score: number | null }) {
   if (score === null) return <span className="meter-value">—</span>;
   return (
     <div className="meter">
-      <div className="meter-track" role="img" aria-label={`Score ${score.toFixed(2)} out of 10`}>
+      {/* "of 10" alone reads as an absolute mark; the scale is a rank. */}
+      <div
+        className="meter-track"
+        role="img"
+        aria-label={`Score ${score.toFixed(2)} of 10, ranked against the matching towns`}
+      >
         <div
           className="meter-fill"
           style={{ width: `${Math.max(0, Math.min(100, score * 10))}%` }}

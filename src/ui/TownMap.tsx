@@ -92,7 +92,11 @@ export function TownMap({ towns }: Props) {
       <div ref={holder} className="map" role="region" aria-label="Map of ranked towns" />
       <div className="map-legend">
         {/* The endpoints bracket the ramp, so the scale reads left to right. */}
-        <span className="legend-label">Score</span>
+        {/* "rank" not "score": the ramp is a percentile within the towns shown,
+            so the same town moves colour when the filters change. */}
+        <span className="legend-label" title="Percentile rank within the towns shown">
+          Score
+        </span>
         <span className="legend-end">0</span>
         <span className="legend-scale" aria-hidden="true">
           {RAMP.map((hex) => (

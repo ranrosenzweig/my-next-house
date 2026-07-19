@@ -231,6 +231,10 @@ tbody tr:hover .factor-bar-fill { opacity: 1; }
 .coverage.full .dot { color: var(--good); }
 .coverage.partial .dot { color: var(--warning); }
 
+/* A score is a rank within the current result set, not a property of the town.
+   Quieter than the exclusion callouts -- it is a standing caveat, not news. */
+.score-note { margin: 0 0 10px; font-size: 12px; color: var(--text-muted); }
+
 .empty { padding: 40px 12px; text-align: center; color: var(--text-secondary); }
 .note { color: var(--text-secondary); font-size: 13px; margin: 12px 2px 0; }
 

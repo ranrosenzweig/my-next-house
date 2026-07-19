@@ -207,6 +207,24 @@ describeWithData('Results', () => {
     expect(cut).not.toContain('factor:school_quality');
   });
 
+  it('says a score is a rank within the current set, not an absolute rating', () => {
+    // Percentile rank is relative to the peer set, so tightening a filter moves
+    // every score. Presenting "8.53" bare reads as a property of the town.
+    expect(html).toContain('score-note');
+    expect(html).toContain(`ranked against the ${ranked.length.toLocaleString()} that match`);
+    expect(html).toContain('not an absolute rating');
+  });
+
+  it('keeps the score caveat unfragmented by the server renderer', () => {
+    const note = html.match(/<p class="score-note">.*?<\/p>/s)?.[0] ?? '';
+    expect(note).not.toContain('<!-- -->');
+  });
+
+  it('does not call the score an absolute mark to a screen reader', () => {
+    expect(html).toContain('ranked against the matching towns');
+    expect(html).not.toContain('out of 10');
+  });
+
   it('says how many towns are hidden rather than silently omitting them', () => {
     // Glen Rock and hundreds like it sit below the floor; the count must be shown.
     expect(html).toContain('hidden-note');
