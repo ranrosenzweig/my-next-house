@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyCommuteModes, composite, normalize, percentileRank, rankTowns } from '../src/core/score';
+import {
+  applyCommuteModes,
+  composite,
+  explainExclusions,
+  normalize,
+  percentileRank,
+  rankTowns,
+} from '../src/core/score';
 import type { AppConfig, Factors, Town } from '../src/core/types';
 
 const hi = (weight: number): Factors[string] =>
@@ -170,5 +177,60 @@ describe('ground truth parity with the Python implementation', () => {
 
   it('scores every ground-truth town at full coverage', () => {
     expect(ranked.every((t) => t.coverage === 1 && t.ranked)).toBe(true);
+  });
+});
+
+describe('explainExclusions', () => {
+  const town = (name: string, values: Record<string, number | null>): Town => ({
+    geoid: name, town: name, state: 'NJ', county: null, lat: null, lon: null,
+    values: { population: 10_000, commute_minutes: 30, median_home_price: 500_000, ...values },
+  });
+
+  const search = CONFIG.search;
+
+  it('attributes a town to the one filter that excludes it', () => {
+    const out = explainExclusions([town('small', { population: 100 })], search);
+    expect(out.total).toBe(1);
+    expect(out.soleCause.minPopulation).toBe(1);
+    expect(out.soleCause.maxCommuteMinutes).toBe(0);
+  });
+
+  it('attributes a town failing several filters to none of them', () => {
+    // Relaxing any one alone would not return it, so counting it under each
+    // would promise the user something the filter cannot deliver.
+    const out = explainExclusions([town('both', { population: 100, commute_minutes: 400 })], search);
+    expect(out.total).toBe(1);
+    expect(out.soleCause.minPopulation).toBe(0);
+    expect(out.soleCause.maxCommuteMinutes).toBe(0);
+  });
+
+  it('never counts a town twice: sole causes never exceed the total', () => {
+    const towns = [
+      town('ok', {}),
+      town('small', { population: 100 }),
+      town('slow', { commute_minutes: 400 }),
+      town('both', { population: 100, commute_minutes: 400 }),
+    ];
+    const out = explainExclusions(towns, search);
+    const sole = Object.values(out.soleCause).reduce((a, b) => a + b, 0);
+    expect(out.total).toBe(3);
+    expect(sole).toBeLessThanOrEqual(out.total);
+    expect(sole).toBe(2);
+  });
+
+  it('treats an unknown value as not yet excluded, matching rankTowns', () => {
+    const out = explainExclusions([town('unmeasured', { commute_minutes: null })], search);
+    expect(out.total).toBe(0);
+  });
+
+  it('agrees with rankTowns on how many towns survive', () => {
+    const towns = [
+      town('ok', {}),
+      town('small', { population: 100 }),
+      town('slow', { commute_minutes: 400 }),
+      town('pricey', { median_home_price: 9_000_000 }),
+    ];
+    const survivors = rankTowns(towns, CONFIG).length;
+    expect(explainExclusions(towns, search).total + survivors).toBe(towns.length);
   });
 });

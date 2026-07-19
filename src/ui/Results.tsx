@@ -1,22 +1,43 @@
 import { useMemo, useState } from 'react';
 
 import { formatFactor } from '../core/defaultConfig';
+import type { Exclusions } from '../core/score';
 import type { AppConfig, CommuteMode, Measure, ScoredTown } from '../core/types';
 import { FactorWeights } from './FactorWeights';
 import { TownMap } from './TownMap';
 
 const PAGE_SIZES = [10, 50, 100] as const;
 
+/** Which setting each exclusion is attributed to, in the words the UI uses. */
+const FILTER_LABEL: Record<string, string> = {
+  maxCommuteMinutes: 'max commute',
+  minPopulation: 'min population',
+  maxHomePrice: 'max home price',
+};
+
 type SortKey = 'town' | 'county' | 'score' | 'coverage' | string;
 
 interface Props {
   towns: ScoredTown[];
   config: AppConfig;
+  /** Towns the search filters removed before scoring. Null until data loads. */
+  exclusions: Exclusions | null;
+  /** The dataset size, before any filtering. */
+  totalTowns: number;
   onWeight: (key: string, weight: number) => void;
   onCommuteModes: (modes: CommuteMode[]) => void;
+  onOpenSettings: () => void;
 }
 
-export function Results({ towns, config, onWeight, onCommuteModes }: Props) {
+export function Results({
+  towns,
+  config,
+  exclusions,
+  totalTowns,
+  onWeight,
+  onCommuteModes,
+  onOpenSettings,
+}: Props) {
   const [query, setQuery] = useState('');
   const [showUnranked, setShowUnranked] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'score', desc: true });
@@ -142,6 +163,14 @@ export function Results({ towns, config, onWeight, onCommuteModes }: Props) {
           </div>
         </div>
 
+        {exclusions && exclusions.total > 0 && (
+          <FilterNote
+            exclusions={exclusions}
+            totalTowns={totalTowns}
+            onOpenSettings={onOpenSettings}
+          />
+        )}
+
         {!showUnranked && hiddenCount > 0 && (
           <p className="hidden-note">
             <strong>{hiddenCount.toLocaleString()}</strong>
@@ -211,10 +240,22 @@ export function Results({ towns, config, onWeight, onCommuteModes }: Props) {
                   <tr key={t.geoid} className={t.ranked ? undefined : 'unranked'}>
                     <td className="rank-col">{rankByGeoid.get(t.geoid) ?? '—'}</td>
                     <td className="town-cell">
-                      <span className={t.notes ? 'has-note' : undefined}>
-                        {t.town}
-                        {t.notes && <span className="note-pop">{t.notes}</span>}
-                      </span>
+                      {/*
+                        A button when there is a note to reveal: the popover was
+                        CSS-hover-only, so keyboard and touch users could not
+                        read the curated research at all. Plain text otherwise --
+                        nothing to focus means nothing in the tab order.
+                      */}
+                      {t.notes ? (
+                        <button type="button" className="has-note">
+                          {t.town}
+                          <span className="note-pop" role="tooltip">
+                            {t.notes}
+                          </span>
+                        </button>
+                      ) : (
+                        t.town
+                      )}
                       <span className="state-tag">{t.state}</span>
                     </td>
                     <td className="county-cell">{t.county?.replace(/ County$/, '') ?? '—'}</td>
@@ -251,6 +292,53 @@ export function Results({ towns, config, onWeight, onCommuteModes }: Props) {
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * Where the filtered-out towns went.
+ *
+ * The counts are "relaxing this alone returns N", not "N fail this filter".
+ * The latter overlap heavily -- on the default settings 1,410 towns fail the
+ * commute limit and 1,118 fail population, against 1,538 excluded in total --
+ * so listing them as a breakdown would read as additive when two thirds are
+ * not. The remainder failing several filters is stated rather than dropped, so
+ * the parts visibly account for the whole.
+ */
+function FilterNote({
+  exclusions,
+  totalTowns,
+  onOpenSettings,
+}: {
+  exclusions: Exclusions;
+  totalTowns: number;
+  onOpenSettings: () => void;
+}) {
+  const single = Object.entries(exclusions.soleCause)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const multiple = exclusions.total - single.reduce((sum, [, n]) => sum + n, 0);
+
+  // One template literal, not adjacent JSX expressions: the server renderer
+  // splits those with <!-- --> markers, fragmenting the sentence mid-clause.
+  const prose =
+    ` of ${totalTowns.toLocaleString()} towns are excluded by your search filters.` +
+    (single.length > 0
+      ? ` Relaxing one alone would return ${single
+          .map(([key, n]) => `${n.toLocaleString()} (${FILTER_LABEL[key] ?? key})`)
+          .join(', ')}.`
+      : '') +
+    (multiple > 0 ? ` The other ${multiple.toLocaleString()} fail more than one.` : '') +
+    ' ';
+
+  return (
+    <p className="filter-note">
+      <strong>{exclusions.total.toLocaleString()}</strong>
+      {prose}
+      <button className="linky" onClick={onOpenSettings}>
+        Adjust filters
+      </button>
+    </p>
   );
 }
 
@@ -322,12 +410,18 @@ function Th({
       className={numeric ? 'numeric' : undefined}
       title={title}
       aria-sort={active ? (sort.desc ? 'descending' : 'ascending') : 'none'}
-      onClick={() => onSort(sortKey)}
     >
-      {label}
-      <span className={`sort-caret${active ? ' on' : ''}`} aria-hidden="true">
-        {active ? (sort.desc ? '▾' : '▴') : '▾'}
-      </span>
+      {/*
+        A real button, not a click handler on the th: sorting was reachable
+        only by mouse, so keyboard users could not reorder the table at all.
+        The button carries the label so focus lands on the words being acted on.
+      */}
+      <button type="button" className="sort-button" onClick={() => onSort(sortKey)}>
+        {label}
+        <span className={`sort-caret${active ? ' on' : ''}`} aria-hidden="true">
+          {active ? (sort.desc ? '▾' : '▴') : '▾'}
+        </span>
+      </button>
     </th>
   );
 }

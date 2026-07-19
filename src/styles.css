@@ -163,8 +163,17 @@ col.c-cov { width: 52px; }
 td.town-cell, td.county-cell { white-space: normal; word-break: break-word; }
 thead th.numeric, td.numeric { text-align: right; font-variant-numeric: tabular-nums; }
 thead th:hover { color: var(--text-secondary); }
+
+/* The sort control is a button so it can be tabbed to and pressed; it inherits
+   the header's type and fills the cell so the whole header stays clickable. */
+.sort-button {
+  font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit;
+  background: none; border: 0; padding: 0; width: 100%; cursor: pointer;
+  text-align: inherit; user-select: none;
+}
+.sort-button:focus-visible { outline: 2px solid var(--meter); outline-offset: 2px; border-radius: 3px; }
 .sort-caret { margin-left: 5px; font-size: 9px; opacity: 0; }
-thead th:hover .sort-caret { opacity: 0.45; }
+thead th:hover .sort-caret, .sort-button:focus-visible .sort-caret { opacity: 0.45; }
 .sort-caret.on { opacity: 1; color: var(--meter); }
 
 tbody tr { border-bottom: 1px solid var(--gridline); }
@@ -176,7 +185,12 @@ td .state-tag { color: var(--text-muted); font-weight: 400; font-size: 12px; mar
 .rank-col { color: var(--text-muted); font-variant-numeric: tabular-nums; width: 34px; }
 
 /* Curated towns carry research notes; a dotted underline marks them as hoverable. */
-.has-note { border-bottom: 1px dotted var(--text-muted); cursor: help; position: relative; }
+.has-note {
+  border-bottom: 1px dotted var(--text-muted); cursor: help; position: relative;
+  font: inherit; color: inherit; background: none; border-width: 0 0 1px; padding: 0;
+  text-align: left;
+}
+.has-note:focus-visible { outline: 2px solid var(--meter); outline-offset: 2px; }
 .note-pop {
   display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 20;
   background: var(--surface); color: var(--text-primary);
@@ -185,7 +199,9 @@ td .state-tag { color: var(--text-muted); font-weight: 400; font-size: 12px; mar
   width: 320px; white-space: normal;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.13);
 }
-.has-note:hover .note-pop { display: block; }
+/* Focus as well as hover: on a hover-only rule the curated research was
+   unreachable by keyboard and by touch, which is where it was most wanted. */
+.has-note:hover .note-pop, .has-note:focus-visible .note-pop { display: block; }
 
 /* Value over a bar of its normalized strength -- same 0-10 scale in every
    column, so unlike units stay comparable. Thin and recessive: the number is
@@ -218,14 +234,16 @@ tbody tr:hover .factor-bar-fill { opacity: 1; }
 .empty { padding: 40px 12px; text-align: center; color: var(--text-secondary); }
 .note { color: var(--text-secondary); font-size: 13px; margin: 12px 2px 0; }
 
-/* Towns below the coverage floor are omitted, so say so rather than
-   silently showing a short list. */
-.hidden-note {
+/* Towns are dropped twice over -- once by the search filters, once by the
+   coverage floor. Both say so rather than silently showing a short list. */
+.hidden-note, .filter-note {
   margin: 0 0 12px; padding: 8px 11px; font-size: 13px;
   color: var(--text-secondary); background: var(--accent-wash);
   border-radius: 7px;
 }
-.hidden-note strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.hidden-note strong, .filter-note strong {
+  color: var(--text-primary); font-variant-numeric: tabular-nums;
+}
 button.linky {
   font: inherit; background: none; border: 0; padding: 0; cursor: pointer;
   color: var(--meter); text-decoration: underline; text-underline-offset: 2px;

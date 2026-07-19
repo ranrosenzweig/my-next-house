@@ -9,7 +9,16 @@
  * $4M outlier town should not compress every other town into the bottom of the
  * scale. Scores are therefore relative to the towns under consideration.
  */
-import type { AppConfig, CommuteMode, FactorKey, Factors, Measure, ScoredTown, Town } from './types';
+import type {
+  AppConfig,
+  CommuteMode,
+  FactorKey,
+  Factors,
+  Measure,
+  ScoredTown,
+  SearchConfig,
+  Town,
+} from './types';
 import { COMMUTE_KEY } from './types';
 
 export const SCALE = 10;
@@ -135,16 +144,56 @@ function within(value: Measure, limit: number, op: 'min' | 'max'): boolean {
   return op === 'max' ? value <= limit : value >= limit;
 }
 
+/**
+ * The search filters, keyed by the setting that drives each one.
+ *
+ * Named rather than inlined so an exclusion can be attributed to the setting
+ * responsible. `explainExclusions` and `rankTowns` must apply exactly the same
+ * predicates -- a breakdown that drifts from the real filters would misreport
+ * where the towns went.
+ */
+const FILTERS: Record<string, (t: Town, s: SearchConfig) => boolean> = {
+  minPopulation: (t, s) => within(t.values.population ?? null, s.minPopulation, 'min'),
+  maxCommuteMinutes: (t, s) => within(t.values.commute_minutes ?? null, s.maxCommuteMinutes, 'max'),
+  maxHomePrice: (t, s) => within(t.values.median_home_price ?? null, s.maxHomePrice, 'max'),
+};
+
+export interface Exclusions {
+  /** Towns removed by at least one filter. */
+  total: number;
+  /**
+   * Per setting, how many towns *only* that filter excludes -- so relaxing it
+   * alone would return exactly this many.
+   *
+   * Not the count failing each filter: on the default settings those overlap
+   * heavily (1,410 fail commute, 1,118 fail population, but only 1,538 are
+   * excluded in total), and presenting them as a breakdown would imply the
+   * exclusions are additive when two thirds of them are not.
+   */
+  soleCause: Record<string, number>;
+}
+
+/** Where the filtered-out towns went, attributed to the setting responsible. */
+export function explainExclusions(towns: readonly Town[], search: SearchConfig): Exclusions {
+  const keys = Object.keys(FILTERS);
+  const soleCause: Record<string, number> = {};
+  for (const key of keys) soleCause[key] = 0;
+  let total = 0;
+
+  for (const town of towns) {
+    const failed = keys.filter((k) => !FILTERS[k]!(town, search));
+    if (failed.length === 0) continue;
+    total++;
+    if (failed.length === 1) soleCause[failed[0]!]!++;
+  }
+  return { total, soleCause };
+}
+
 /** Apply search filters, then score and sort the surviving towns. */
 export function rankTowns(towns: readonly Town[], config: AppConfig): ScoredTown[] {
   const { search } = config;
 
-  const survivors = towns.filter(
-    (t) =>
-      within(t.values.population ?? null, search.minPopulation, 'min') &&
-      within(t.values.commute_minutes ?? null, search.maxCommuteMinutes, 'max') &&
-      within(t.values.median_home_price ?? null, search.maxHomePrice, 'max'),
-  );
+  const survivors = towns.filter((t) => Object.values(FILTERS).every((f) => f(t, search)));
 
   return composite(survivors, config.factors, search.minCoverage).sort((a, b) => {
     if (a.ranked !== b.ranked) return a.ranked ? -1 : 1;

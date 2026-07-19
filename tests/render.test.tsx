@@ -11,7 +11,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_CONFIG } from '../src/core/defaultConfig';
-import { applyCommuteModes, rankTowns } from '../src/core/score';
+import { applyCommuteModes, explainExclusions, rankTowns } from '../src/core/score';
 import type { Town } from '../src/core/types';
 import { FactorWeights } from '../src/ui/FactorWeights';
 import { Results } from '../src/ui/Results';
@@ -26,15 +26,15 @@ import { TownMap } from '../src/ui/TownMap';
 const DATA = join(__dirname, '..', 'public', 'data', 'towns.json');
 const hasData = existsSync(DATA);
 
-const ranked = hasData
-  ? rankTowns(
-      applyCommuteModes(
-        (JSON.parse(readFileSync(DATA, 'utf8')) as { towns: Town[] }).towns,
-        DEFAULT_CONFIG.search.commuteModes,
-      ),
-      DEFAULT_CONFIG,
+const allTowns = hasData
+  ? applyCommuteModes(
+      (JSON.parse(readFileSync(DATA, 'utf8')) as { towns: Town[] }).towns,
+      DEFAULT_CONFIG.search.commuteModes,
     )
   : [];
+
+const ranked = hasData ? rankTowns(allTowns, DEFAULT_CONFIG) : [];
+const exclusions = hasData ? explainExclusions(allTowns, DEFAULT_CONFIG.search) : null;
 
 const describeWithData = hasData
   ? describe
@@ -44,7 +44,15 @@ const noop = () => {};
 
 describeWithData('Results', () => {
   const html = renderToString(
-    <Results towns={ranked} config={DEFAULT_CONFIG} onWeight={noop} onCommuteModes={noop} />,
+    <Results
+      towns={ranked}
+      config={DEFAULT_CONFIG}
+      exclusions={exclusions}
+      totalTowns={allTowns.length}
+      onWeight={noop}
+      onCommuteModes={noop}
+      onOpenSettings={noop}
+    />,
   );
 
   it('renders the highest-scoring towns first', () => {
@@ -82,10 +90,41 @@ describeWithData('Results', () => {
     // The seeded towns no longer land on page 1, so render just those.
     const seeded = ranked.filter((t) => t.values.jewish_community !== null);
     const seededHtml = renderToString(
-      <Results towns={seeded} config={DEFAULT_CONFIG} onWeight={noop} onCommuteModes={noop} />,
+      <Results
+        towns={seeded}
+        config={DEFAULT_CONFIG}
+        exclusions={exclusions}
+        totalTowns={allTowns.length}
+        onWeight={noop}
+        onCommuteModes={noop}
+        onOpenSettings={noop}
+      />,
     );
     expect(seededHtml).toContain('note-pop');
     expect(seededHtml).toContain('Cooperman Barnabas'); // Livingston's note
+  });
+
+  it('puts research notes in a focusable control, not a hover-only span', () => {
+    const seeded = ranked.filter((t) => t.notes);
+    const seededHtml = renderToString(
+      <Results
+        towns={seeded}
+        config={DEFAULT_CONFIG}
+        exclusions={exclusions}
+        totalTowns={allTowns.length}
+        onWeight={noop}
+        onCommuteModes={noop}
+        onOpenSettings={noop}
+      />,
+    );
+    // A <span class="has-note"> cannot be reached by keyboard or touch.
+    expect(seededHtml).toMatch(/<button[^>]*class="has-note"/);
+    expect(seededHtml).not.toMatch(/<span[^>]*class="has-note"/);
+  });
+
+  it('makes column sorting reachable by keyboard', () => {
+    // Sorting hung off a click handler on the <th>, so it was mouse-only.
+    expect(html).toMatch(/<button[^>]*class="sort-button"/);
   });
 
   it('shows the county for orientation', () => {
@@ -105,6 +144,40 @@ describeWithData('Results', () => {
   it('never renders more rows than the page size', () => {
     const rows = (html.match(/<tr[ >]/g) ?? []).length - 1; // minus header
     expect(rows).toBeLessThanOrEqual(50); // default page size
+  });
+
+  it('says how many towns the search filters removed, not just the survivors', () => {
+    // 1,538 of 1,850 vanish before scoring; the masthead still says 1,850.
+    expect(html).toContain('filter-note');
+    expect(html).toContain(
+      `${exclusions!.total.toLocaleString()}</strong> of ${allTowns.length.toLocaleString()} towns are excluded`,
+    );
+  });
+
+  it('names the setting behind each exclusion and offers a way to it', () => {
+    expect(html).toMatch(/max commute|min population|max home price/);
+    expect(html).toContain('Adjust filters');
+  });
+
+  it('keeps the exclusion sentence unfragmented by the server renderer', () => {
+    // Adjacent JSX expressions get split with <!-- --> mid-clause; this note is
+    // built as one template literal so the prose survives intact.
+    const note = html.match(/<p class="filter-note">.*?<\/p>/s)?.[0] ?? '';
+    expect(note).not.toContain('<!-- -->');
+    expect(note).toContain('filters. Relaxing one alone');
+  });
+
+  it('accounts for every excluded town, so the parts sum to the whole', () => {
+    // Sole-cause counts plus the multi-filter remainder must equal the total,
+    // or the breakdown quietly loses towns.
+    const sole = Object.values(exclusions!.soleCause).reduce((a, b) => a + b, 0);
+    const stated = html.match(/The other ([\d,]+) fail more than one/);
+    const multiple = Number((stated?.[1] ?? '0').replace(/,/g, ''));
+    expect(sole + multiple).toBe(exclusions!.total);
+  });
+
+  it('reconciles the exclusion total against the towns actually shown', () => {
+    expect(exclusions!.total + ranked.length).toBe(allTowns.length);
   });
 
   it('says how many towns are hidden rather than silently omitting them', () => {
