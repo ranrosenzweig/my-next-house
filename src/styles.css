@@ -139,6 +139,18 @@ nav.tabs button[aria-selected='true'] { color: var(--text-primary); border-botto
 .legend-end { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .leaflet-tooltip { font: inherit; font-size: 12px; }
 
+/* Cluster bubbles. Styled from tokens rather than the library's default CSS,
+   which is not imported. The inner span carries the ramp colour so a cluster
+   sits on the same scale as the markers it stands in for; the number is the
+   town count. */
+.town-cluster span {
+  display: flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 999px;
+  border: 2px solid var(--surface);
+  font: inherit; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+}
+
 /* --- controls row: filters sit in one row above the results ---------------- */
 .controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
 .controls input[type='search'] {

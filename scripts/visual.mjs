@@ -130,6 +130,21 @@ check(overflow.scroll <= overflow.client, 'page does not scroll sideways', `${ov
 
 check((await page.$$('tbody tr')).length > 0, 'the results table has rows');
 
+// The map clusters, so at the default zoom it must show far fewer marks than
+// the ~300 towns plotted -- otherwise the overplotting this fixed is back.
+await page.waitForSelector('.leaflet-container');
+const map = await page.evaluate(() => ({
+  clusters: document.querySelectorAll('.town-cluster').length,
+  marks: document.querySelectorAll('.town-cluster, .leaflet-interactive').length,
+  rows: document.querySelectorAll('tbody tr').length,
+}));
+check(map.clusters > 0, 'the map clusters nearby towns', `${map.clusters} clusters`);
+check(
+  map.marks < 60,
+  'the map shows far fewer marks than towns at the default zoom',
+  `${map.marks} marks`,
+);
+
 for (const [tab, landmark] of [
   ['Glossary', '.factor-doc'],
   ['Settings', '#maxCommute'],

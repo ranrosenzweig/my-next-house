@@ -457,7 +457,12 @@ describeWithData('TownMap legend', () => {
   });
 
   it('says how many towns are actually plotted', () => {
-    expect(html).toMatch(/\d+ of \d+ shown/);
+    expect(html).toMatch(/\d+ of \d+ mapped/);
+  });
+
+  it('tells the reader nearby towns are grouped', () => {
+    // The pins cluster, so the count must not imply every town is its own mark.
+    expect(html).toContain('zoom to separate');
   });
 });
 

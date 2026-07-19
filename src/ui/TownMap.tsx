@@ -1,5 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import 'leaflet.markercluster';
+import 'leaflet.markercluster/dist/MarkerCluster.css';
 import { useEffect, useMemo, useRef } from 'react';
 
 import type { ScoredTown } from '../core/types';
@@ -13,6 +15,32 @@ const RAMP = ['#9ec5f4', '#5598e7', '#2a78d6', '#1c5cab', '#0d366b'] as const;
 
 const bucket = (score: number): number =>
   Math.min(RAMP.length - 1, Math.max(0, Math.floor((score / 10) * RAMP.length)));
+
+/** White text disappears on the two lightest ramp steps; flip to ink there. */
+const labelInk = (b: number): string => (b <= 1 ? '#0b0b0b' : '#fcfcfb');
+
+/** A marker carries its town's score as an own property, for the cluster to read. */
+type ScoredMarker = L.Layer & { townScore?: number };
+
+/**
+ * Colour a cluster bubble by the *best* score inside it, not the average: on a
+ * house hunt what matters about an area is whether it holds a strong candidate,
+ * and averaging would bury one in a crowd of weak neighbours. The count is the
+ * number; the colour is the score -- two channels, two quantities, so the
+ * bubble stays a fixed size rather than also encoding count by area.
+ */
+function clusterIcon(cluster: L.MarkerCluster): L.DivIcon {
+  const best = Math.max(
+    ...cluster.getAllChildMarkers().map((m) => (m as ScoredMarker).townScore ?? 0),
+  );
+  const b = bucket(best);
+  const count = cluster.getChildCount();
+  return L.divIcon({
+    className: 'town-cluster',
+    iconSize: L.point(34, 34),
+    html: `<span style="background:${RAMP[b]};color:${labelInk(b)}">${count}</span>`,
+  });
+}
 
 /** Light and dark basemaps so the map is legible in both themes. */
 const TILES = {
@@ -37,7 +65,7 @@ interface Props {
 export function TownMap({ towns }: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
-  const layer = useRef<L.LayerGroup | null>(null);
+  const layer = useRef<L.MarkerClusterGroup | null>(null);
 
   const plottable = useMemo(
     () => towns.filter((t) => t.lat !== null && t.lon !== null && t.score !== null),
@@ -51,7 +79,12 @@ export function TownMap({ towns }: Props) {
     L.tileLayer(dark ? TILES.dark : TILES.light, { attribution: ATTRIBUTION, maxZoom: 18 }).addTo(
       map.current,
     );
-    layer.current = L.layerGroup().addTo(map.current);
+    layer.current = L.markerClusterGroup({
+      iconCreateFunction: clusterIcon,
+      maxClusterRadius: 45, // px: tighter than the 80 default, so towns split apart sooner
+      showCoverageOnHover: false, // the convex-hull polygon is noise here
+      spiderfyOnMaxZoom: true, // fully-overlapping towns fan out at the deepest zoom
+    }).addTo(map.current);
     return () => {
       map.current?.remove();
       map.current = null;
@@ -64,7 +97,7 @@ export function TownMap({ towns }: Props) {
 
     for (const town of plottable) {
       const score = town.score!;
-      L.circleMarker([town.lat!, town.lon!], {
+      const marker = L.circleMarker([town.lat!, town.lon!], {
         radius: 7,
         // Fill carries the score; radius is constant so magnitude is not
         // encoded twice. The ring keeps overlapping markers separable.
@@ -72,18 +105,17 @@ export function TownMap({ towns }: Props) {
         fillOpacity: 0.9,
         color: '#fcfcfb',
         weight: 2,
-      })
-        .bindTooltip(
-          `<strong>${town.town}</strong> <span style="opacity:.6">${town.state}</span><br>` +
-            `Score ${score.toFixed(2)} · coverage ${Math.round(town.coverage * 100)}%`,
-          { direction: 'top', offset: [0, -6] },
-        )
-        .addTo(layer.current);
+      }).bindTooltip(
+        `<strong>${town.town}</strong> <span style="opacity:.6">${town.state}</span><br>` +
+          `Score ${score.toFixed(2)} · coverage ${Math.round(town.coverage * 100)}%`,
+        { direction: 'top', offset: [0, -6] },
+      );
+      (marker as ScoredMarker).townScore = score;
+      layer.current.addLayer(marker);
     }
 
     if (plottable.length > 0) {
-      const bounds = L.latLngBounds(plottable.map((t) => [t.lat!, t.lon!] as [number, number]));
-      map.current.fitBounds(bounds, { padding: [36, 36], maxZoom: 11 });
+      map.current.fitBounds(layer.current.getBounds(), { padding: [36, 36], maxZoom: 11 });
     }
   }, [plottable]);
 
@@ -108,8 +140,10 @@ export function TownMap({ towns }: Props) {
         {/* One template literal: adjacent JSX expressions get split by comment
             markers in the server renderer, fragmenting the sentence. */}
         <span className="count">
-          {`${plottable.length.toLocaleString()} of ${towns.length.toLocaleString()} shown` +
-            (plottable.length < towns.length ? ' — the rest have no score yet' : '')}
+          {`${plottable.length.toLocaleString()} of ${towns.length.toLocaleString()} mapped` +
+            (plottable.length < towns.length
+              ? ' — the rest have no score yet'
+              : ' — nearby towns are grouped; zoom to separate')}
         </span>
       </div>
     </div>
