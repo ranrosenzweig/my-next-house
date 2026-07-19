@@ -403,9 +403,11 @@ describeWithData('FactorWeights', () => {
   it('keeps every cutoff in one column by holding the empty cells open', () => {
     // Commute and price carry no cutoff; without a placeholder cell the grid
     // would pull their weight readouts into the cutoff column.
-    const cells = (html.match(/class="cutoff( empty)?"/g) ?? []).length;
+    const cells = (html.match(/class="cutoff( cutoff-empty)?"/g) ?? []).length;
     expect(cells).toBe(Object.keys(DEFAULT_CONFIG.factors).length);
-    expect(html).toContain('class="cutoff empty"');
+    expect(html).toContain('class="cutoff cutoff-empty"');
+    // `.cutoff.empty` collided with the `.empty` empty-state padding rule.
+    expect(html).not.toContain('class="cutoff empty"');
   });
 
   it('does not flag a thin factor that carries no weight', () => {
