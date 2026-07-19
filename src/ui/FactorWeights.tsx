@@ -70,7 +70,16 @@ function Cutoff({
 export function FactorWeights({ config, towns, onWeight, onMin, onCommuteModes }: Props) {
   const entries = Object.entries(config.factors);
   const totalWeight = entries.reduce((sum, [, spec]) => sum + spec.weight, 0);
-  const active = entries.filter(([, spec]) => spec.weight > 0).length;
+  const weighted = entries.filter(([, spec]) => spec.weight > 0).length;
+  /**
+   * Counted separately from weight, because a cutoff fires regardless of it.
+   * A factor at weight 0 with a cutoff still deletes towns -- 200 of them, at
+   * `min: 70` on schools -- and calling that "inactive" hid the strongest
+   * effect this panel has behind a collapsed triangle.
+   */
+  const cutoffs = entries.filter(
+    ([, spec]) => spec.mode === 'higher_better' && spec.min !== undefined,
+  ).length;
   const selected = config.search.commuteModes;
 
   /**
@@ -92,8 +101,13 @@ export function FactorWeights({ config, towns, onWeight, onMin, onCommuteModes }
     <details className="weights" open>
       <summary>
         <span className="summary-title">Factor weights</span>
+        {/* One template literal, not adjacent expressions: the server renderer
+            splits those with comment markers mid-sentence. */}
         <span className="summary-meta">
-          {active} of {entries.length} active
+          {`${weighted} of ${entries.length} weighted` +
+            (cutoffs > 0
+              ? ` · ${cutoffs} cutoff${cutoffs === 1 ? '' : 's'} excluding towns`
+              : '')}
         </span>
       </summary>
 
@@ -115,14 +129,31 @@ export function FactorWeights({ config, towns, onWeight, onMin, onCommuteModes }
                 <div className="factor-row">
                   <div className="meta">
                     <span className="name">{spec.label}</span>
-                    <span className="source">{spec.source}</span>
-                    {share !== null && (
-                      // "only" carries the warning in the text -- the colour is
-                      // reinforcement, never the sole signal.
-                      <span className={`factor-measured${thin ? ' thin' : ''}`}>
-                        {`measured for ${thin ? 'only ' : ''}${n.toLocaleString()} of ${towns.length.toLocaleString()} towns`}
-                      </span>
-                    )}
+                    {/* Source and coverage answer the same question -- how far
+                        to trust this factor -- so they share a line. Grouped in
+                        the DOM rather than left to flex-wrap, so the two-line
+                        shape is structural and a test can see it. */}
+                    <div className="provenance">
+                      <span className="source">{spec.source}</span>
+                      {share !== null && (
+                        // A real node, not a CSS ::before. Generated content is
+                        // absent from copied text and unevenly announced, and
+                        // without it the two facts run together as
+                        // "(% proficient)311 of 312 towns".
+                        <span className="sep" aria-hidden="true">
+                          ·
+                        </span>
+                      )}
+                      {share !== null && (
+                        // "only" carries the warning in the text -- the colour
+                        // is reinforcement, never the sole signal. The
+                        // consequence is stated, not left to be inferred.
+                        <span className={`factor-measured${thin ? ' thin' : ''}`}>
+                          {`${thin ? 'only ' : ''}${n.toLocaleString()} of ${towns.length.toLocaleString()} towns` +
+                            (thin ? ' — too few to move the ranking' : '')}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <input
                     type="range"
@@ -134,10 +165,12 @@ export function FactorWeights({ config, towns, onWeight, onMin, onCommuteModes }
                     aria-label={`${spec.label} weight`}
                   />
                   <div className="weight-out">
-                    {spec.weight.toFixed(1)}
-                    <div className="share">
+                    {/* Both wrapped as elements: two adjacent expressions would
+                        be split by comment markers in the server renderer. */}
+                    <span>{spec.weight.toFixed(1)}</span>
+                    <span className="share">
                       {totalWeight > 0 ? `${Math.round((spec.weight / totalWeight) * 100)}%` : '—'}
-                    </div>
+                    </span>
                   </div>
                   {/* Empty cell rather than no cell: the cutoffs must stay in
                       one column whether or not a factor can carry one. */}

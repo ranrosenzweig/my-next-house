@@ -279,7 +279,7 @@ describeWithData('FactorWeights', () => {
   it('says how much of the candidate set each factor actually covers', () => {
     const total = ranked.length.toLocaleString();
     // Insured rate is measured everywhere; the count must equal the whole set.
-    expect(html).toContain(`measured for ${total} of ${total} towns`);
+    expect(html).toContain(`${total} of ${total} towns`);
   });
 
   it('flags a weighted factor measured for almost none of the candidates', () => {
@@ -287,14 +287,76 @@ describeWithData('FactorWeights', () => {
     const seeded = ranked.filter((t) => t.values.jewish_community !== null).length;
     expect(seeded / ranked.length).toBeLessThan(0.25);
     expect(html).toContain(
-      `measured for only ${seeded.toLocaleString()} of ${ranked.length.toLocaleString()} towns`,
+      `only ${seeded.toLocaleString()} of ${ranked.length.toLocaleString()} towns`,
     );
+    // The count alone leaves the consequence to be inferred.
+    expect(html).toContain('too few to move the ranking');
     expect(html).toContain('factor-measured thin');
   });
 
   it('warns in words, not colour alone', () => {
     // The class is reinforcement; strip it and the sentence must still warn.
-    expect(html.replace(/factor-measured thin/g, '')).toContain('measured for only');
+    expect(html.replace(/factor-measured thin/g, '')).toMatch(/only [\d,]+ of [\d,]+ towns/);
+  });
+
+  it('counts cutoffs in the summary, not just weights', () => {
+    // A cutoff fires regardless of weight, so a factor at weight 0 with a
+    // cutoff still deletes towns. Counting only weight called that "inactive"
+    // and hid the strongest effect in this panel behind a collapsed triangle.
+    const zeroWeightCutoff = {
+      ...DEFAULT_CONFIG,
+      factors: {
+        ...DEFAULT_CONFIG.factors,
+        school_quality: { ...DEFAULT_CONFIG.factors.school_quality!, weight: 0, min: 70 },
+      },
+    };
+    const out = renderToString(
+      <FactorWeights
+        config={zeroWeightCutoff}
+        towns={rankTowns(allTowns, zeroWeightCutoff)}
+        onWeight={noop}
+        onMin={noop}
+        onCommuteModes={noop}
+      />,
+    );
+    expect(out).toContain('1 cutoff excluding towns');
+    // And it really does exclude, at weight 0.
+    expect(rankTowns(allTowns, zeroWeightCutoff).length).toBeLessThan(ranked.length);
+  });
+
+  it('says nothing about cutoffs when none are set', () => {
+    expect(html).toContain(`of ${Object.keys(DEFAULT_CONFIG.factors).length} weighted`);
+    expect(html).not.toContain('excluding towns');
+    expect(html).not.toContain('active'); // the word conflated two mechanisms
+  });
+
+  it('keeps the summary unfragmented by the server renderer', () => {
+    const summary = html.match(/<span class="summary-meta">.*?<\/span>/s)?.[0] ?? '';
+    expect(summary).not.toContain('<!-- -->');
+  });
+
+  it('groups source and coverage as one line, with the name above', () => {
+    // Structural rather than left to flex-wrap: the two-line shape is the
+    // point, and no test here can evaluate CSS.
+    const groups = (html.match(/class="provenance"/g) ?? []).length;
+    expect(groups).toBe(Object.keys(DEFAULT_CONFIG.factors).length);
+    expect(html).toMatch(/<div class="provenance"><span class="source">/);
+    // The name is a sibling of the group, not inside it.
+    expect(html).toMatch(/<span class="name">[^<]*<\/span><div class="provenance">/);
+  });
+
+  it('separates the two facts with a real node, not generated content', () => {
+    // A CSS ::before is absent from copied text and unevenly announced, so the
+    // line would read "(% proficient)311 of 312 towns" wherever CSS does not run.
+    expect(html).toMatch(/<span class="sep" aria-hidden="true">·<\/span>/);
+  });
+
+  it('does not say "measured" twice in the same row', () => {
+    // The source strings already carry the word; the merged line repeating it
+    // read as though the second qualified the first.
+    const row = html.match(/<div class="provenance">.*?<\/div>/s)?.[0] ?? '';
+    expect(row).toContain('measured'); // from the source string
+    expect(row).not.toContain('measured for');
   });
 
   it('offers a cutoff on higher-better factors only', () => {
@@ -319,6 +381,15 @@ describeWithData('FactorWeights', () => {
     // Said once for all factors rather than repeated per row -- the cutoffs sit
     // inline beside the sliders and have no room for a per-factor hint.
     expect(html).toContain('towns with no figure for that factor are kept, not excluded');
+  });
+
+  it('puts the weight and its share on one line, not stacked', () => {
+    // Two elements, not an expression followed by a <div>: the share is a gloss
+    // on the number, and adjacent expressions would be split by <!-- --> here.
+    const out = html.match(/<div class="weight-out">.*?<\/div>/s)?.[0] ?? '';
+    expect(out).toMatch(/^<div class="weight-out"><span>[\d.]+<\/span><span class="share">/);
+    expect(out).not.toContain('<!-- -->');
+    expect(out).not.toContain('<div class="share">');
   });
 
   it('keeps every cutoff in one column by holding the empty cells open', () => {
@@ -348,7 +419,7 @@ describeWithData('FactorWeights', () => {
       />,
     );
     expect(off).not.toContain('factor-measured thin');
-    expect(off).toContain('measured for'); // the count is still stated
+    expect(off).toMatch(/[\d,]+ of [\d,]+ towns/); // the count is still stated
   });
 });
 
