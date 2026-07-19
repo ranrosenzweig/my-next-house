@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { Measure, Town } from '../src/core/types';
+import { fetchAmenityCounts } from './amenities';
 import { fetchCommuteMinutes } from './commute';
 import { parseCsv, splitRow } from './csv';
 import { fetchSchoolQuality } from './schools';
@@ -350,6 +351,7 @@ async function main() {
   }));
   const schools = await fetchSchoolQuality(located);
   const commute = await fetchCommuteMinutes(located);
+  const amenities = await fetchAmenityCounts(located);
 
   let zhviHits = 0;
   const towns: Town[] = census.map((row) => {
@@ -382,6 +384,9 @@ async function main() {
       values.commute_car = modes.car;
     }
 
+    const walkable = amenities.byTown.get(row.geoid);
+    if (walkable !== undefined) values.amenity_count = walkable;
+
     return {
       geoid: row.geoid,
       town: row.town,
@@ -410,6 +415,8 @@ async function main() {
     `price ${pct(towns, 'median_home_price')}, schools ${pct(towns, 'school_quality')}`);
   console.log(`           commute — train ${pct(towns, 'commute_train')}, ` +
     `bus ${pct(towns, 'commute_bus')}, car ${pct(towns, 'commute_car')}`);
+  console.log(`amenities: ${amenities.poiCount.toLocaleString()} walkable POIs, ` +
+    `${pct(towns, 'amenity_count')} of towns scored`);
   for (const w of warnings) console.warn(`  WARN: ${w}`);
   console.log(`wrote      ${OUT}`);
 }
