@@ -375,8 +375,11 @@ button.linky {
 }
 .cutoff input:focus-visible { outline: 2px solid var(--meter); outline-offset: 1px; }
 .cutoff-suffix { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
-/* Commute and price hold the column open so every cutoff sits at the same x. */
-.cutoff.empty { visibility: hidden; }
+/* Commute and price hold the column open so every cutoff sits at the same x.
+   Single-token class: `.cutoff.empty` collided with the `.empty` empty-state
+   rule and inherited its 40px padding, making those two rows twice as tall as
+   the others. Nothing in the DOM tests could see it. */
+.cutoff-empty { visibility: hidden; }
 
 /* Commute-mode toggles, sitting under the commute weight slider. */
 .mode-row {
@@ -423,5 +426,5 @@ button.action:hover { background: var(--accent-wash); }
   .factor-row .weight-out { justify-content: flex-start; }
   /* Stacked, there is no column to hold open -- an invisible cell would just
      be a gap between the labels and the slider. */
-  .cutoff.empty { display: none; }
+  .cutoff-empty { display: none; }
 }

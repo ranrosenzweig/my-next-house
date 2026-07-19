@@ -185,7 +185,7 @@ export function FactorWeights({ config, towns, onWeight, onMin, onUi, onCommuteM
                   {spec.mode === 'higher_better' ? (
                     <Cutoff factorKey={key} label={spec.label} min={spec.min} onMin={onMin} />
                   ) : (
-                    <div className="cutoff empty" aria-hidden="true" />
+                    <div className="cutoff cutoff-empty" aria-hidden="true" />
                   )}
                 </div>
 
