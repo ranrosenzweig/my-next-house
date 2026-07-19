@@ -22,6 +22,11 @@ function hydrate(stored: string | null): AppConfig {
       if (base.mode === 'target' && spec.mode === 'target') {
         factors[key] = { ...base, weight: spec.weight, target: spec.target };
       }
+      // A cutoff saved against a factor whose mode has since changed is dropped
+      // rather than carried over -- a floor means nothing on a commute.
+      if (base.mode === 'higher_better' && spec.mode === 'higher_better') {
+        factors[key] = { ...base, weight: spec.weight, min: spec.min };
+      }
     }
     const search = { ...DEFAULT_CONFIG.search, ...saved.search };
     // Stored modes could be stale or empty; fall back rather than leave the
@@ -51,6 +56,15 @@ export function useConfig() {
     });
   }, []);
 
+  /** Undefined clears the cutoff, which is not the same as a cutoff of zero. */
+  const setMin = useCallback((key: string, min: number | undefined) => {
+    setConfig((c) => {
+      const spec = c.factors[key];
+      if (!spec || spec.mode !== 'higher_better') return c;
+      return { ...c, factors: { ...c.factors, [key]: { ...spec, min } } };
+    });
+  }, []);
+
   const setTarget = useCallback((key: string, target: number) => {
     setConfig((c) => {
       const spec = c.factors[key];
@@ -69,5 +83,5 @@ export function useConfig() {
 
   const reset = useCallback(() => setConfig(DEFAULT_CONFIG), []);
 
-  return { config, setWeight, setTarget, setSearch, setCommuteModes, reset };
+  return { config, setWeight, setMin, setTarget, setSearch, setCommuteModes, reset };
 }

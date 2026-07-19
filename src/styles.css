@@ -163,8 +163,17 @@ col.c-cov { width: 52px; }
 td.town-cell, td.county-cell { white-space: normal; word-break: break-word; }
 thead th.numeric, td.numeric { text-align: right; font-variant-numeric: tabular-nums; }
 thead th:hover { color: var(--text-secondary); }
+
+/* The sort control is a button so it can be tabbed to and pressed; it inherits
+   the header's type and fills the cell so the whole header stays clickable. */
+.sort-button {
+  font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit;
+  background: none; border: 0; padding: 0; width: 100%; cursor: pointer;
+  text-align: inherit; user-select: none;
+}
+.sort-button:focus-visible { outline: 2px solid var(--meter); outline-offset: 2px; border-radius: 3px; }
 .sort-caret { margin-left: 5px; font-size: 9px; opacity: 0; }
-thead th:hover .sort-caret { opacity: 0.45; }
+thead th:hover .sort-caret, .sort-button:focus-visible .sort-caret { opacity: 0.45; }
 .sort-caret.on { opacity: 1; color: var(--meter); }
 
 tbody tr { border-bottom: 1px solid var(--gridline); }
@@ -176,7 +185,12 @@ td .state-tag { color: var(--text-muted); font-weight: 400; font-size: 12px; mar
 .rank-col { color: var(--text-muted); font-variant-numeric: tabular-nums; width: 34px; }
 
 /* Curated towns carry research notes; a dotted underline marks them as hoverable. */
-.has-note { border-bottom: 1px dotted var(--text-muted); cursor: help; position: relative; }
+.has-note {
+  border-bottom: 1px dotted var(--text-muted); cursor: help; position: relative;
+  font: inherit; color: inherit; background: none; border-width: 0 0 1px; padding: 0;
+  text-align: left;
+}
+.has-note:focus-visible { outline: 2px solid var(--meter); outline-offset: 2px; }
 .note-pop {
   display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 20;
   background: var(--surface); color: var(--text-primary);
@@ -185,7 +199,9 @@ td .state-tag { color: var(--text-muted); font-weight: 400; font-size: 12px; mar
   width: 320px; white-space: normal;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.13);
 }
-.has-note:hover .note-pop { display: block; }
+/* Focus as well as hover: on a hover-only rule the curated research was
+   unreachable by keyboard and by touch, which is where it was most wanted. */
+.has-note:hover .note-pop, .has-note:focus-visible .note-pop { display: block; }
 
 /* Value over a bar of its normalized strength -- same 0-10 scale in every
    column, so unlike units stay comparable. Thin and recessive: the number is
@@ -215,17 +231,23 @@ tbody tr:hover .factor-bar-fill { opacity: 1; }
 .coverage.full .dot { color: var(--good); }
 .coverage.partial .dot { color: var(--warning); }
 
+/* A score is a rank within the current result set, not a property of the town.
+   Quieter than the exclusion callouts -- it is a standing caveat, not news. */
+.score-note { margin: 0 0 10px; font-size: 12px; color: var(--text-muted); }
+
 .empty { padding: 40px 12px; text-align: center; color: var(--text-secondary); }
 .note { color: var(--text-secondary); font-size: 13px; margin: 12px 2px 0; }
 
-/* Towns below the coverage floor are omitted, so say so rather than
-   silently showing a short list. */
-.hidden-note {
+/* Towns are dropped twice over -- once by the search filters, once by the
+   coverage floor. Both say so rather than silently showing a short list. */
+.hidden-note, .filter-note {
   margin: 0 0 12px; padding: 8px 11px; font-size: 13px;
   color: var(--text-secondary); background: var(--accent-wash);
   border-radius: 7px;
 }
-.hidden-note strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.hidden-note strong, .filter-note strong {
+  color: var(--text-primary); font-variant-numeric: tabular-nums;
+}
 button.linky {
   font: inherit; background: none; border: 0; padding: 0; cursor: pointer;
   color: var(--meter); text-decoration: underline; text-underline-offset: 2px;
@@ -256,13 +278,44 @@ button.linky {
 
 /* --- settings ------------------------------------------------------------- */
 .settings-grid { display: grid; gap: 18px; }
-.factor-row { display: grid; grid-template-columns: 200px 1fr 62px; gap: 14px; align-items: center; }
+/* label | slider | weight | cutoff. The weight readout stays against its own
+   slider; the cutoff column is fixed so the fields line up across factors,
+   including the two that cannot carry one. */
+.factor-row {
+  display: grid; grid-template-columns: 200px 1fr 62px 172px;
+  gap: 14px; align-items: center;
+}
 .factor-row .meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .factor-row .name { font-weight: 600; }
 .factor-row .source { color: var(--text-muted); font-size: 12px; }
+
+/* How much of the candidate set this factor actually covers. A high weight on a
+   factor measured for a handful of towns does nothing to the ranking, and the
+   source string alone never said so. The word "only" carries the warning; the
+   colour is reinforcement. */
+.factor-measured { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.factor-measured.thin { color: var(--warning); }
 .factor-row input[type='range'] { width: 100%; accent-color: var(--meter); }
 .factor-row .weight-out { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
 .factor-row .share { color: var(--text-muted); font-size: 12px; font-weight: 400; }
+
+/* Hard cutoff, inline to the right of the slider it belongs to. Deliberately
+   quieter than the slider: a weight is the everyday control, a cutoff is the
+   occasional one, and it removes towns rather than reordering them. */
+.cutoff {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 12px; color: var(--text-muted); white-space: nowrap;
+}
+.cutoff input {
+  font: inherit; width: 56px; padding: 3px 6px; min-width: 0;
+  border: 1px solid var(--baseline); border-radius: 7px;
+  background: var(--surface); color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.cutoff input:focus-visible { outline: 2px solid var(--meter); outline-offset: 1px; }
+.cutoff-suffix { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+/* Commute and price hold the column open so every cutoff sits at the same x. */
+.cutoff.empty { visibility: hidden; }
 
 /* Commute-mode toggles, sitting under the commute weight slider. */
 .mode-row {
@@ -307,4 +360,7 @@ button.action:hover { background: var(--accent-wash); }
 @media (max-width: 640px) {
   .factor-row, .field-row { grid-template-columns: 1fr; gap: 6px; }
   .factor-row .weight-out { text-align: left; }
+  /* Stacked, there is no column to hold open -- an invisible cell would just
+     be a gap between the labels and the slider. */
+  .cutoff.empty { display: none; }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { applyCommuteModes, rankTowns } from '../core/score';
+import { applyCommuteModes, explainExclusions, rankTowns } from '../core/score';
 import type { Town } from '../core/types';
 import { Results } from './Results';
 import { Settings } from './Settings';
@@ -14,7 +14,7 @@ interface Dataset {
 type Tab = 'results' | 'settings';
 
 export function App() {
-  const { config, setWeight, setTarget, setSearch, setCommuteModes, reset } = useConfig();
+  const { config, setWeight, setMin, setTarget, setSearch, setCommuteModes, reset } = useConfig();
   const [tab, setTab] = useState<Tab>('results');
   const [data, setData] = useState<Dataset | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +30,16 @@ export function App() {
   // immediately. Modes collapse to a single commute figure before scoring.
   const ranked = useMemo(
     () => (data ? rankTowns(applyCommuteModes(data.towns, config.search.commuteModes), config) : []),
+    [data, config],
+  );
+
+  // Attributed against the same pre-filter set the ranking starts from, so the
+  // callout's total and the table's count reconcile.
+  const exclusions = useMemo(
+    () =>
+      data
+        ? explainExclusions(applyCommuteModes(data.towns, config.search.commuteModes), config)
+        : null,
     [data, config],
   );
 
@@ -79,8 +89,12 @@ export function App() {
         <Results
           towns={ranked}
           config={config}
+          exclusions={exclusions}
+          totalTowns={data.towns.length}
           onWeight={setWeight}
+          onMin={setMin}
           onCommuteModes={setCommuteModes}
+          onOpenSettings={() => setTab('settings')}
         />
       )}
       {data && tab === 'settings' && (

@@ -19,7 +19,21 @@ interface FactorBase {
 }
 
 export type FactorSpec =
-  | (FactorBase & { mode: 'higher_better' | 'lower_better' })
+  | (FactorBase & {
+      mode: 'higher_better';
+      /**
+       * Hard cutoff: towns below this are excluded before scoring. Undefined
+       * means no cutoff, which is the default -- a seeded one would silently
+       * change everyone's results.
+       *
+       * Only `higher_better` carries it. A floor is meaningless on a commute
+       * (you want a ceiling) and on a price target (you want a range), and both
+       * of those already have their own limit in `SearchConfig`; a second
+       * competing filter on the same value is how towns disappear twice over.
+       */
+      min?: number;
+    })
+  | (FactorBase & { mode: 'lower_better' })
   | (FactorBase & { mode: 'target'; target: number });
 
 export type FactorKey = string;

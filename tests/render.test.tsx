@@ -11,7 +11,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_CONFIG } from '../src/core/defaultConfig';
-import { applyCommuteModes, rankTowns } from '../src/core/score';
+import { applyCommuteModes, explainExclusions, rankTowns } from '../src/core/score';
 import type { Town } from '../src/core/types';
 import { FactorWeights } from '../src/ui/FactorWeights';
 import { Results } from '../src/ui/Results';
@@ -26,15 +26,15 @@ import { TownMap } from '../src/ui/TownMap';
 const DATA = join(__dirname, '..', 'public', 'data', 'towns.json');
 const hasData = existsSync(DATA);
 
-const ranked = hasData
-  ? rankTowns(
-      applyCommuteModes(
-        (JSON.parse(readFileSync(DATA, 'utf8')) as { towns: Town[] }).towns,
-        DEFAULT_CONFIG.search.commuteModes,
-      ),
-      DEFAULT_CONFIG,
+const allTowns = hasData
+  ? applyCommuteModes(
+      (JSON.parse(readFileSync(DATA, 'utf8')) as { towns: Town[] }).towns,
+      DEFAULT_CONFIG.search.commuteModes,
     )
   : [];
+
+const ranked = hasData ? rankTowns(allTowns, DEFAULT_CONFIG) : [];
+const exclusions = hasData ? explainExclusions(allTowns, DEFAULT_CONFIG) : null;
 
 const describeWithData = hasData
   ? describe
@@ -44,7 +44,16 @@ const noop = () => {};
 
 describeWithData('Results', () => {
   const html = renderToString(
-    <Results towns={ranked} config={DEFAULT_CONFIG} onWeight={noop} onCommuteModes={noop} />,
+    <Results
+      towns={ranked}
+      config={DEFAULT_CONFIG}
+      exclusions={exclusions}
+      totalTowns={allTowns.length}
+      onWeight={noop}
+      onMin={noop}
+      onCommuteModes={noop}
+      onOpenSettings={noop}
+    />,
   );
 
   it('renders the highest-scoring towns first', () => {
@@ -82,10 +91,43 @@ describeWithData('Results', () => {
     // The seeded towns no longer land on page 1, so render just those.
     const seeded = ranked.filter((t) => t.values.jewish_community !== null);
     const seededHtml = renderToString(
-      <Results towns={seeded} config={DEFAULT_CONFIG} onWeight={noop} onCommuteModes={noop} />,
+      <Results
+        towns={seeded}
+        config={DEFAULT_CONFIG}
+        exclusions={exclusions}
+        totalTowns={allTowns.length}
+        onWeight={noop}
+        onMin={noop}
+        onCommuteModes={noop}
+        onOpenSettings={noop}
+      />,
     );
     expect(seededHtml).toContain('note-pop');
     expect(seededHtml).toContain('Cooperman Barnabas'); // Livingston's note
+  });
+
+  it('puts research notes in a focusable control, not a hover-only span', () => {
+    const seeded = ranked.filter((t) => t.notes);
+    const seededHtml = renderToString(
+      <Results
+        towns={seeded}
+        config={DEFAULT_CONFIG}
+        exclusions={exclusions}
+        totalTowns={allTowns.length}
+        onWeight={noop}
+        onMin={noop}
+        onCommuteModes={noop}
+        onOpenSettings={noop}
+      />,
+    );
+    // A <span class="has-note"> cannot be reached by keyboard or touch.
+    expect(seededHtml).toMatch(/<button[^>]*class="has-note"/);
+    expect(seededHtml).not.toMatch(/<span[^>]*class="has-note"/);
+  });
+
+  it('makes column sorting reachable by keyboard', () => {
+    // Sorting hung off a click handler on the <th>, so it was mouse-only.
+    expect(html).toMatch(/<button[^>]*class="sort-button"/);
   });
 
   it('shows the county for orientation', () => {
@@ -107,6 +149,82 @@ describeWithData('Results', () => {
     expect(rows).toBeLessThanOrEqual(50); // default page size
   });
 
+  it('says how many towns the search filters removed, not just the survivors', () => {
+    // 1,538 of 1,850 vanish before scoring; the masthead still says 1,850.
+    expect(html).toContain('filter-note');
+    expect(html).toContain(
+      `${exclusions!.total.toLocaleString()}</strong> of ${allTowns.length.toLocaleString()} towns are excluded`,
+    );
+  });
+
+  it('names the setting behind each exclusion and offers a way to it', () => {
+    expect(html).toMatch(/max commute|min population|max home price/);
+    expect(html).toContain('Adjust filters');
+  });
+
+  it('keeps the exclusion sentence unfragmented by the server renderer', () => {
+    // Adjacent JSX expressions get split with <!-- --> mid-clause; this note is
+    // built as one template literal so the prose survives intact.
+    const note = html.match(/<p class="filter-note">.*?<\/p>/s)?.[0] ?? '';
+    expect(note).not.toContain('<!-- -->');
+    expect(note).toContain('filters. Relaxing one alone');
+  });
+
+  it('accounts for every excluded town, so the parts sum to the whole', () => {
+    // Sole-cause counts plus the multi-filter remainder must equal the total,
+    // or the breakdown quietly loses towns.
+    const sole = Object.values(exclusions!.soleCause).reduce((a, b) => a + b, 0);
+    const stated = html.match(/The other ([\d,]+) fail more than one/);
+    const multiple = Number((stated?.[1] ?? '0').replace(/,/g, ''));
+    expect(sole + multiple).toBe(exclusions!.total);
+  });
+
+  it('reconciles the exclusion total against the towns actually shown', () => {
+    expect(exclusions!.total + ranked.length).toBe(allTowns.length);
+  });
+
+  it('names a factor cutoff by its factor, not by an opaque key', () => {
+    const withMin = {
+      ...DEFAULT_CONFIG,
+      factors: {
+        ...DEFAULT_CONFIG.factors,
+        school_quality: { ...DEFAULT_CONFIG.factors.school_quality!, min: 50 },
+      },
+    };
+    const cut = renderToString(
+      <Results
+        towns={rankTowns(allTowns, withMin)}
+        config={withMin}
+        exclusions={explainExclusions(allTowns, withMin)}
+        totalTowns={allTowns.length}
+        onWeight={noop}
+        onMin={noop}
+        onCommuteModes={noop}
+        onOpenSettings={noop}
+      />,
+    );
+    expect(cut).toContain('(min schools)');
+    expect(cut).not.toContain('factor:school_quality');
+  });
+
+  it('says a score is a rank within the current set, not an absolute rating', () => {
+    // Percentile rank is relative to the peer set, so tightening a filter moves
+    // every score. Presenting "8.53" bare reads as a property of the town.
+    expect(html).toContain('score-note');
+    expect(html).toContain(`ranked against the ${ranked.length.toLocaleString()} that match`);
+    expect(html).toContain('not an absolute rating');
+  });
+
+  it('keeps the score caveat unfragmented by the server renderer', () => {
+    const note = html.match(/<p class="score-note">.*?<\/p>/s)?.[0] ?? '';
+    expect(note).not.toContain('<!-- -->');
+  });
+
+  it('does not call the score an absolute mark to a screen reader', () => {
+    expect(html).toContain('ranked against the matching towns');
+    expect(html).not.toContain('out of 10');
+  });
+
   it('says how many towns are hidden rather than silently omitting them', () => {
     // Glen Rock and hundreds like it sit below the floor; the count must be shown.
     expect(html).toContain('hidden-note');
@@ -121,9 +239,15 @@ describeWithData('Results', () => {
   });
 });
 
-describe('FactorWeights', () => {
+describeWithData('FactorWeights', () => {
   const html = renderToString(
-    <FactorWeights config={DEFAULT_CONFIG} onWeight={noop} onCommuteModes={noop} />,
+    <FactorWeights
+      config={DEFAULT_CONFIG}
+      towns={ranked}
+      onWeight={noop}
+      onMin={noop}
+      onCommuteModes={noop}
+    />,
   );
 
   it('renders a weight slider for every factor', () => {
@@ -150,6 +274,81 @@ describe('FactorWeights', () => {
   it('states each mode’s provenance rather than implying equal confidence', () => {
     expect(html).toContain('NJ Transit only'); // bus has no NY feed
     expect(html).toContain('estimated from distance'); // car is not routed
+  });
+
+  it('says how much of the candidate set each factor actually covers', () => {
+    const total = ranked.length.toLocaleString();
+    // Insured rate is measured everywhere; the count must equal the whole set.
+    expect(html).toContain(`measured for ${total} of ${total} towns`);
+  });
+
+  it('flags a weighted factor measured for almost none of the candidates', () => {
+    // jewish_community carries weight 3 -- joint-highest -- on ~11 of 312 towns.
+    const seeded = ranked.filter((t) => t.values.jewish_community !== null).length;
+    expect(seeded / ranked.length).toBeLessThan(0.25);
+    expect(html).toContain(
+      `measured for only ${seeded.toLocaleString()} of ${ranked.length.toLocaleString()} towns`,
+    );
+    expect(html).toContain('factor-measured thin');
+  });
+
+  it('warns in words, not colour alone', () => {
+    // The class is reinforcement; strip it and the sentence must still warn.
+    expect(html.replace(/factor-measured thin/g, '')).toContain('measured for only');
+  });
+
+  it('offers a cutoff on higher-better factors only', () => {
+    // A floor is meaningless on a commute (you want a ceiling) and on a price
+    // target (you want a range); both already have their own limit in Settings.
+    const higherBetter = Object.entries(DEFAULT_CONFIG.factors).filter(
+      ([, s]) => s.mode === 'higher_better',
+    );
+    expect(higherBetter.length).toBeGreaterThan(0);
+    for (const [key] of higherBetter) expect(html).toContain(`id="min-${key}"`);
+    expect(html).not.toContain('id="min-commute_minutes"');
+    expect(html).not.toContain('id="min-median_home_price"');
+  });
+
+  it('shows an unset cutoff as empty, not as zero', () => {
+    // A cutoff of 0 is a real cutoff; blank is the absence of one.
+    expect(html).toMatch(/id="min-school_quality"[^>]*placeholder="none"/);
+    expect(html).not.toMatch(/id="min-school_quality"[^>]*value="0"/);
+  });
+
+  it('states that an unmeasured town survives a cutoff', () => {
+    // Said once for all factors rather than repeated per row -- the cutoffs sit
+    // inline beside the sliders and have no room for a per-factor hint.
+    expect(html).toContain('towns with no figure for that factor are kept, not excluded');
+  });
+
+  it('keeps every cutoff in one column by holding the empty cells open', () => {
+    // Commute and price carry no cutoff; without a placeholder cell the grid
+    // would pull their weight readouts into the cutoff column.
+    const cells = (html.match(/class="cutoff( empty)?"/g) ?? []).length;
+    expect(cells).toBe(Object.keys(DEFAULT_CONFIG.factors).length);
+    expect(html).toContain('class="cutoff empty"');
+  });
+
+  it('does not flag a thin factor that carries no weight', () => {
+    const zeroed = {
+      ...DEFAULT_CONFIG,
+      factors: {
+        ...DEFAULT_CONFIG.factors,
+        jewish_community: { ...DEFAULT_CONFIG.factors.jewish_community!, weight: 0 },
+        healthcare_index: { ...DEFAULT_CONFIG.factors.healthcare_index!, weight: 0 },
+      },
+    };
+    const off = renderToString(
+      <FactorWeights
+        config={zeroed}
+        towns={ranked}
+        onWeight={noop}
+        onMin={noop}
+        onCommuteModes={noop}
+      />,
+    );
+    expect(off).not.toContain('factor-measured thin');
+    expect(off).toContain('measured for'); // the count is still stated
   });
 });
 

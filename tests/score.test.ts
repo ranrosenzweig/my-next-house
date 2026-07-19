@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyCommuteModes, composite, normalize, percentileRank, rankTowns } from '../src/core/score';
+import {
+  applyCommuteModes,
+  composite,
+  explainExclusions,
+  normalize,
+  percentileRank,
+  rankTowns,
+} from '../src/core/score';
 import type { AppConfig, Factors, Town } from '../src/core/types';
 
 const hi = (weight: number): Factors[string] =>
@@ -170,5 +177,131 @@ describe('ground truth parity with the Python implementation', () => {
 
   it('scores every ground-truth town at full coverage', () => {
     expect(ranked.every((t) => t.coverage === 1 && t.ranked)).toBe(true);
+  });
+});
+
+describe('explainExclusions', () => {
+  const town = (name: string, values: Record<string, number | null>): Town => ({
+    geoid: name, town: name, state: 'NJ', county: null, lat: null, lon: null,
+    values: { population: 10_000, commute_minutes: 30, median_home_price: 500_000, ...values },
+  });
+
+
+  it('attributes a town to the one filter that excludes it', () => {
+    const out = explainExclusions([town('small', { population: 100 })], CONFIG);
+    expect(out.total).toBe(1);
+    expect(out.soleCause.minPopulation).toBe(1);
+    expect(out.soleCause.maxCommuteMinutes).toBe(0);
+  });
+
+  it('attributes a town failing several filters to none of them', () => {
+    // Relaxing any one alone would not return it, so counting it under each
+    // would promise the user something the filter cannot deliver.
+    const out = explainExclusions([town('both', { population: 100, commute_minutes: 400 })], CONFIG);
+    expect(out.total).toBe(1);
+    expect(out.soleCause.minPopulation).toBe(0);
+    expect(out.soleCause.maxCommuteMinutes).toBe(0);
+  });
+
+  it('never counts a town twice: sole causes never exceed the total', () => {
+    const towns = [
+      town('ok', {}),
+      town('small', { population: 100 }),
+      town('slow', { commute_minutes: 400 }),
+      town('both', { population: 100, commute_minutes: 400 }),
+    ];
+    const out = explainExclusions(towns, CONFIG);
+    const sole = Object.values(out.soleCause).reduce((a, b) => a + b, 0);
+    expect(out.total).toBe(3);
+    expect(sole).toBeLessThanOrEqual(out.total);
+    expect(sole).toBe(2);
+  });
+
+  it('treats an unknown value as not yet excluded, matching rankTowns', () => {
+    const out = explainExclusions([town('unmeasured', { commute_minutes: null })], CONFIG);
+    expect(out.total).toBe(0);
+  });
+
+  it('agrees with rankTowns on how many towns survive', () => {
+    const towns = [
+      town('ok', {}),
+      town('small', { population: 100 }),
+      town('slow', { commute_minutes: 400 }),
+      town('pricey', { median_home_price: 9_000_000 }),
+    ];
+    const survivors = rankTowns(towns, CONFIG).length;
+    expect(explainExclusions(towns, CONFIG).total + survivors).toBe(towns.length);
+  });
+});
+
+describe('factor cutoffs', () => {
+  const town = (name: string, values: Record<string, number | null>): Town => ({
+    geoid: name, town: name, state: 'NJ', county: null, lat: null, lon: null,
+    values: { population: 10_000, commute_minutes: 30, median_home_price: 500_000, ...values },
+  });
+
+  /** CONFIG with a minimum on one higher_better factor. */
+  const withMin = (min: number | undefined): AppConfig => ({
+    ...CONFIG,
+    factors: {
+      ...CONFIG.factors,
+      school_quality: { mode: 'higher_better', weight: 3, label: 'Schools', short: 'Schools', source: 'nj doe', min },
+    },
+  });
+
+  const towns = [
+    town('good', { school_quality: 80 }),
+    town('poor', { school_quality: 20 }),
+    town('unmeasured', { school_quality: null }),
+  ];
+
+  it('excludes towns below the cutoff', () => {
+    const kept = rankTowns(towns, withMin(50)).map((t) => t.town);
+    expect(kept).not.toContain('poor');
+    expect(kept).toContain('good');
+  });
+
+  it('keeps a town whose value is unknown -- a gap is not a failure', () => {
+    // The rule the search filters already follow: unknown is "not yet
+    // excluded", or gaps in the data masquerade as the buyer's criteria.
+    expect(rankTowns(towns, withMin(50)).map((t) => t.town)).toContain('unmeasured');
+  });
+
+  it('applies no cutoff when none is set', () => {
+    expect(rankTowns(towns, withMin(undefined))).toHaveLength(3);
+  });
+
+  it('treats a cutoff of zero as a real cutoff, not as absent', () => {
+    // Distinct from undefined: 0 still excludes a negative or missing-as-zero
+    // value, and the UI must be able to express it.
+    const negative = [town('neg', { school_quality: -1 }), ...towns];
+    expect(rankTowns(negative, withMin(0)).map((t) => t.town)).not.toContain('neg');
+  });
+
+  it('attributes the exclusion to the factor, not to a search limit', () => {
+    const out = explainExclusions(towns, withMin(50));
+    expect(out.total).toBe(1);
+    expect(out.soleCause['factor:school_quality']).toBe(1);
+    expect(out.soleCause.minPopulation).toBe(0);
+  });
+
+  it('agrees with rankTowns once a cutoff is in force', () => {
+    const config = withMin(50);
+    expect(explainExclusions(towns, config).total + rankTowns(towns, config).length).toBe(
+      towns.length,
+    );
+  });
+
+  it('scores the survivors against each other, not against the excluded', () => {
+    // Percentile rank is relative to the peer set, so removing the weak towns
+    // must re-spread the survivors rather than leave a gap at the bottom.
+    const wide = [
+      town('a', { school_quality: 90 }),
+      town('b', { school_quality: 80 }),
+      town('c', { school_quality: 10 }),
+    ];
+    const cut = rankTowns(wide, withMin(50));
+    expect(cut).toHaveLength(2);
+    expect(cut[cut.length - 1]!.normalized.school_quality).toBe(5); // 1 of 2, not 3.33
   });
 });

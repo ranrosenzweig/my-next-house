@@ -85,5 +85,22 @@ export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
   population: (v) => v.toLocaleString(),
 };
 
+/**
+ * How a factor's cutoff is entered: the suffix shown, the step, and the scale
+ * between what is typed and what is stored. Money is typed in thousands, as it
+ * is everywhere else in this app -- "75K", not "75000".
+ *
+ * Suffixes are terse because the control sits inline beside the slider. The
+ * unit is already spelled out in the factor's label and source line above it.
+ */
+export const FACTOR_CUTOFF: Record<string, { suffix: string; step: number; scale: number }> = {
+  school_quality: { suffix: '%', step: 5, scale: 1 },
+  jewish_community: { suffix: '%', step: 5, scale: 1 },
+  amenity_count: { suffix: '', step: 10, scale: 1 },
+  healthcare_index: { suffix: '', step: 0.5, scale: 1 },
+  household_income: { suffix: 'K', step: 10, scale: 1000 },
+  insured_rate: { suffix: '%', step: 1, scale: 1 },
+};
+
 export const formatFactor = (key: string, v: number | null): string =>
   v === null ? '—' : (FACTOR_FORMAT[key] ?? ((n: number) => String(n)))(v);
