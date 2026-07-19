@@ -13,6 +13,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../src/core/defaultConfig';
 import { applyCommuteModes, explainExclusions, rankTowns } from '../src/core/score';
 import type { Town } from '../src/core/types';
+import { App } from '../src/ui/App';
+import { Glossary } from '../src/ui/Glossary';
 import { FactorWeights } from '../src/ui/FactorWeights';
 import { Results } from '../src/ui/Results';
 import { Settings } from '../src/ui/Settings';
@@ -51,6 +53,7 @@ describeWithData('Results', () => {
       totalTowns={allTowns.length}
       onWeight={noop}
       onMin={noop}
+      onUi={noop}
       onCommuteModes={noop}
       onOpenSettings={noop}
     />,
@@ -98,6 +101,7 @@ describeWithData('Results', () => {
         totalTowns={allTowns.length}
         onWeight={noop}
         onMin={noop}
+        onUi={noop}
         onCommuteModes={noop}
         onOpenSettings={noop}
       />,
@@ -116,6 +120,7 @@ describeWithData('Results', () => {
         totalTowns={allTowns.length}
         onWeight={noop}
         onMin={noop}
+        onUi={noop}
         onCommuteModes={noop}
         onOpenSettings={noop}
       />,
@@ -199,6 +204,7 @@ describeWithData('Results', () => {
         totalTowns={allTowns.length}
         onWeight={noop}
         onMin={noop}
+        onUi={noop}
         onCommuteModes={noop}
         onOpenSettings={noop}
       />,
@@ -246,6 +252,7 @@ describeWithData('FactorWeights', () => {
       towns={ranked}
       onWeight={noop}
       onMin={noop}
+      onUi={noop}
       onCommuteModes={noop}
     />,
   );
@@ -316,6 +323,7 @@ describeWithData('FactorWeights', () => {
         towns={rankTowns(allTowns, zeroWeightCutoff)}
         onWeight={noop}
         onMin={noop}
+        onUi={noop}
         onCommuteModes={noop}
       />,
     );
@@ -415,6 +423,7 @@ describeWithData('FactorWeights', () => {
         towns={ranked}
         onWeight={noop}
         onMin={noop}
+        onUi={noop}
         onCommuteModes={noop}
       />,
     );
@@ -469,5 +478,90 @@ describe('Settings', () => {
 
   it('no longer carries the weight sliders', () => {
     expect(html).not.toContain('type="range"');
+  });
+});
+
+describeWithData('Glossary', () => {
+  const withCutoff = {
+    ...DEFAULT_CONFIG,
+    factors: {
+      ...DEFAULT_CONFIG.factors,
+      school_quality: { ...DEFAULT_CONFIG.factors.school_quality!, min: 50 },
+    },
+  };
+  const scored = rankTowns(allTowns, withCutoff);
+  const html = renderToString(<Glossary config={withCutoff} towns={scored} />);
+
+  it('opens on the factor reference, with the method below it', () => {
+    // The tab is called Glossary, so it must lead with the thing you look up.
+    // Order is the whole reason the name is honest.
+    expect(html.indexOf('The factors')).toBeLessThan(html.indexOf('How a score is calculated'));
+  });
+
+  it('documents every factor, none omitted', () => {
+    const docs = (html.match(/class="factor-doc"/g) ?? []).length;
+    expect(docs).toBe(Object.keys(DEFAULT_CONFIG.factors).length);
+    for (const spec of Object.values(DEFAULT_CONFIG.factors)) expect(html).toContain(spec.label);
+  });
+
+  it('states each factor’s source verbatim, not a paraphrase', () => {
+    for (const spec of Object.values(DEFAULT_CONFIG.factors)) expect(html).toContain(spec.source);
+  });
+
+  it('derives the direction from the mode rather than hand-writing it', () => {
+    expect(html).toContain('Higher is better.');
+    expect(html).toContain('Lower is better.'); // commute
+    // Target mode names its own target, in its own units.
+    expect(html).toContain('Closest to $1,000k scores highest');
+  });
+
+  it('reports coverage against the same peer set the scorer used', () => {
+    const n = scored.filter((t) => Number.isFinite(t.values.jewish_community ?? null)).length;
+    expect(html).toContain(
+      `${n.toLocaleString()} of ${scored.length.toLocaleString()} towns have a figure`,
+    );
+  });
+
+  it('says what happens to a town missing a factor, where any are missing', () => {
+    expect(html).toContain('dropped and the remaining weights rescaled');
+  });
+
+  it('shows a cutoff only where one is set', () => {
+    expect(html).toContain('Towns below 50 % are excluded before scoring.');
+    expect((html.match(/are excluded before scoring/g) ?? []).length).toBe(1);
+  });
+
+  it('lists every commute mode with its provenance, selected or not', () => {
+    // Knowing bus is NJ-only matters whether or not it is currently scored.
+    expect(html).toContain('estimated from distance, not routed');
+    expect(html).toContain('NJ Transit only, no NY feed');
+    expect(html).toContain('(not selected)'); // bus and car, by default
+  });
+
+  it('explains that a score is relative, with the live peer count', () => {
+    expect(html).toContain(
+      `a position within the ${scored.length.toLocaleString()} towns currently matching your filters`,
+    );
+    expect(html).toContain('not an absolute rating');
+  });
+
+  it('keeps its derived sentences unfragmented by the server renderer', () => {
+    expect(html).not.toContain('<!-- -->');
+  });
+});
+
+describe('App tabs', () => {
+  // Effects never run under renderToString, so the fetch does not fire and the
+  // app renders its loading state -- enough to see the tab bar.
+  const html = renderToString(<App />);
+
+  it('offers exactly three tabs, in order', () => {
+    const labels = [...html.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((m) => m[1]!.trim());
+    expect(labels).toEqual(['Results', 'Glossary', 'Settings']);
+  });
+
+  it('opens on Results', () => {
+    expect(html).toMatch(/role="tab" aria-selected="true"[^>]*>Results/);
+    expect((html.match(/aria-selected="true"/g) ?? []).length).toBe(1);
   });
 });

@@ -286,6 +286,36 @@ button.linky {
 .pager button:hover:not(:disabled) { background: var(--accent-wash); border-color: var(--meter); }
 .pager button:disabled { opacity: 0.35; cursor: default; }
 
+/* --- factor documentation ------------------------------------------------- */
+.panel-title { font-size: 15px; margin: 0 0 12px; letter-spacing: -0.01em; }
+
+/* Numbered because the steps happen in order, and the order is the point:
+   filters run before ranking, which is why a score is relative. */
+.method { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
+.method li { line-height: 1.5; color: var(--text-secondary); }
+.method strong { color: var(--text-primary); }
+
+.factor-docs { margin: 0; display: grid; gap: 0; }
+.factor-doc { padding: 14px 0; border-top: 1px solid var(--gridline); }
+.factor-doc:first-child { border-top: 0; padding-top: 0; }
+.factor-doc dt {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin-bottom: 6px;
+}
+.doc-name { font-weight: 600; }
+.doc-weight { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.factor-doc dd { margin: 0; }
+.doc-line { margin: 0 0 4px; font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+/* Fixed label column so the keys form a column the eye can run down. */
+.doc-key {
+  display: inline-block; min-width: 72px; color: var(--text-muted); font-size: 12px;
+}
+
+/* Per-mode provenance. The unselected ones stay listed -- knowing that bus is
+   NJ-only matters whether or not it is currently scored. */
+.mode-docs { margin: 6px 0 0; padding-left: 18px; }
+.mode-docs li { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+.mode-docs li.on { color: var(--text-secondary); }
+
 /* --- settings ------------------------------------------------------------- */
 .settings-grid { display: grid; gap: 18px; }
 /* label | slider | weight | cutoff. The weight readout stays against its own

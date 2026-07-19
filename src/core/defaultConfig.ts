@@ -21,6 +21,17 @@ export const DEFAULT_CONFIG: AppConfig = {
     /** Train only by default — it is the mode with real, validated schedule data. */
     commuteModes: ['train'],
   },
+  ui: {
+    // Open by default: a table below a collapsed panel invites reading the
+    // ranking without knowing what shaped it.
+    weightsOpen: true,
+    showUnranked: false,
+    rowsPerPage: 50,
+    page: 1,
+    sortKey: 'score',
+    sortDesc: true,
+    query: '',
+  },
   factors: {
     school_quality: {
       mode: 'higher_better', weight: 3,
@@ -78,7 +89,9 @@ export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
   amenity_count: (v) => v.toFixed(0),
   jewish_community: (v) => `${v.toFixed(0)}%`,
   commute_minutes: (v) => `${v.toFixed(0)} min`,
-  median_home_price: (v) => `$${(v / 1000).toFixed(0)}k`,
+  // Grouped, so a $1M town reads "$1,000k" rather than "$1000k" -- with the
+  // default $1.5M ceiling a good share of towns land in four figures here.
+  median_home_price: (v) => `$${Math.round(v / 1000).toLocaleString()}k`,
   healthcare_index: (v) => v.toFixed(1),
   household_income: (v) => `$${(v / 1000).toFixed(0)}k`,
   insured_rate: (v) => `${v.toFixed(1)}%`,

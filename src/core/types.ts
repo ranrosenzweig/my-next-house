@@ -88,7 +88,32 @@ export interface SearchConfig {
   commuteModes: CommuteMode[];
 }
 
+/**
+ * How the user has arranged the results view.
+ *
+ * Held here rather than in `Results` because switching tabs unmounts that
+ * component and takes its local state with it -- collapse the weights panel,
+ * visit Settings, come back, and it was open again. Stored alongside the rest
+ * of the config, so it also survives a reload.
+ *
+ * `page` is included so paging survives a tab switch too. A stale page is
+ * harmless: `Results` clamps it against the current row count on read.
+ */
+export interface UiState {
+  /** Whether the factor weights panel is expanded. */
+  weightsOpen: boolean;
+  /** Whether towns below the coverage floor are listed. */
+  showUnranked: boolean;
+  rowsPerPage: number;
+  page: number;
+  sortKey: string;
+  sortDesc: boolean;
+  /** Town or county search text. */
+  query: string;
+}
+
 export interface AppConfig {
   search: SearchConfig;
   factors: Factors;
+  ui: UiState;
 }

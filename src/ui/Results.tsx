@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 import { formatFactor } from '../core/defaultConfig';
 import { FACTOR_FILTER, type Exclusions } from '../core/score';
@@ -36,6 +36,8 @@ interface Props {
   totalTowns: number;
   onWeight: (key: string, weight: number) => void;
   onMin: (key: string, min: number | undefined) => void;
+  /** Persists the view arrangement; resets to page 1 unless setting the page. */
+  onUi: (patch: Partial<AppConfig['ui']>) => void;
   onCommuteModes: (modes: CommuteMode[]) => void;
   onOpenSettings: () => void;
 }
@@ -47,18 +49,17 @@ export function Results({
   totalTowns,
   onWeight,
   onMin,
+  onUi,
   onCommuteModes,
   onOpenSettings,
 }: Props) {
-  const [query, setQuery] = useState('');
-  const [showUnranked, setShowUnranked] = useState(false);
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'score', desc: true });
-  const [pageSize, setPageSize] = useState<number>(50);
-  const [page, setPage] = useState(1);
+  // Held in the config rather than in local state: switching tabs unmounts
+  // this component, and losing the arrangement on every visit to Settings was
+  // the complaint. `onUi` resets the page for anything that changes the rows.
+  const { query, showUnranked, rowsPerPage, page } = config.ui;
+  const sort = { key: config.ui.sortKey as SortKey, desc: config.ui.sortDesc };
+  const setPage = (next: number) => onUi({ page: next });
   const factorKeys = Object.keys(config.factors);
-
-  /** Any change to the result set sends you back to the first page. */
-  const resetPage = () => setPage(1);
 
   /**
    * Rank is fixed to the score order, not the current sort. Sorting by price
@@ -106,15 +107,17 @@ export function Results({
 
   // Clamp on read: a filter that shrinks the results must not strand you on a
   // page that no longer exists.
-  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(sorted.length / rowsPerPage));
   const currentPage = Math.min(page, totalPages);
-  const firstRow = (currentPage - 1) * pageSize;
-  const shown = sorted.slice(firstRow, firstRow + pageSize);
+  const firstRow = (currentPage - 1) * rowsPerPage;
+  const shown = sorted.slice(firstRow, firstRow + rowsPerPage);
 
-  const toggleSort = (key: SortKey) => {
-    setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: true }));
-    resetPage();
-  };
+  const toggleSort = (key: SortKey) =>
+    onUi(
+      sort.key === key
+        ? { sortKey: key, sortDesc: !sort.desc }
+        : { sortKey: key, sortDesc: true },
+    );
 
   return (
     <>
@@ -123,6 +126,7 @@ export function Results({
         towns={towns}
         onWeight={onWeight}
         onMin={onMin}
+        onUi={onUi}
         onCommuteModes={onCommuteModes}
       />
 
@@ -136,20 +140,14 @@ export function Results({
             type="search"
             placeholder="Search town or county…"
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              resetPage();
-            }}
+            onChange={(e) => onUi({ query: e.target.value })}
             aria-label="Search towns"
           />
           <label>
             <input
               type="checkbox"
               checked={showUnranked}
-              onChange={(e) => {
-                setShowUnranked(e.target.checked);
-                resetPage();
-              }}
+              onChange={(e) => onUi({ showUnranked: e.target.checked })}
             />
             Show low-coverage towns
           </label>
@@ -157,11 +155,8 @@ export function Results({
           <label className="page-size">
             Rows
             <select
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
-                resetPage();
-              }}
+              value={rowsPerPage}
+              onChange={(e) => onUi({ rowsPerPage: Number(e.target.value) })}
               aria-label="Results per page"
             >
               {PAGE_SIZES.map((n) => (
@@ -193,10 +188,7 @@ export function Results({
             )}% coverage floor. `}
             <button
               className="linky"
-              onClick={() => {
-                setShowUnranked(true);
-                resetPage();
-              }}
+              onClick={() => onUi({ showUnranked: true })}
             >
               Show them
             </button>

@@ -8,6 +8,7 @@ import {
   percentileRank,
   rankTowns,
 } from '../src/core/score';
+import { DEFAULT_CONFIG } from '../src/core/defaultConfig';
 import type { AppConfig, Factors, Town } from '../src/core/types';
 
 const hi = (weight: number): Factors[string] =>
@@ -142,6 +143,7 @@ const GROUND_TRUTH: Town[] = (
 }));
 
 const CONFIG: AppConfig = {
+  ui: DEFAULT_CONFIG.ui,
   search: {
     minPopulation: 5_000, maxCommuteMinutes: 75, maxHomePrice: 1_500_000,
     minCoverage: 0.6, commuteModes: ['train'],

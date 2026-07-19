@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { applyCommuteModes, explainExclusions, rankTowns } from '../core/score';
 import type { Town } from '../core/types';
+import { Glossary } from './Glossary';
 import { Results } from './Results';
 import { Settings } from './Settings';
 import { useConfig } from './useConfig';
@@ -11,10 +12,11 @@ interface Dataset {
   towns: Town[];
 }
 
-type Tab = 'results' | 'settings';
+type Tab = 'results' | 'glossary' | 'settings';
 
 export function App() {
-  const { config, setWeight, setMin, setTarget, setSearch, setCommuteModes, reset } = useConfig();
+  const { config, setWeight, setMin, setTarget, setSearch, setUi, setCommuteModes, reset } =
+    useConfig();
   const [tab, setTab] = useState<Tab>('results');
   const [data, setData] = useState<Dataset | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +66,9 @@ export function App() {
         <button role="tab" aria-selected={tab === 'results'} onClick={() => setTab('results')}>
           Results
         </button>
+        <button role="tab" aria-selected={tab === 'glossary'} onClick={() => setTab('glossary')}>
+          Glossary
+        </button>
         <button role="tab" aria-selected={tab === 'settings'} onClick={() => setTab('settings')}>
           Settings
         </button>
@@ -93,10 +98,14 @@ export function App() {
           totalTowns={data.towns.length}
           onWeight={setWeight}
           onMin={setMin}
+          onUi={setUi}
           onCommuteModes={setCommuteModes}
           onOpenSettings={() => setTab('settings')}
         />
       )}
+      {/* Given the ranked set, so coverage and the peer count are the real ones
+          the scorer used rather than a description of them. */}
+      {data && tab === 'glossary' && <Glossary config={config} towns={ranked} />}
       {data && tab === 'settings' && (
         <Settings config={config} onTarget={setTarget} onSearch={setSearch} onReset={reset} />
       )}
