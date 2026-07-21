@@ -133,6 +133,17 @@ export interface UiState {
   mapLimit: number;
 }
 
+/**
+ * A config as it arrives to be merged over the defaults: `search` and `ui` may
+ * be partial -- a share link carries only the fields the sender changed --
+ * while `factors` holds whole specs for the factors it mentions.
+ */
+export interface StoredConfig {
+  search?: Partial<SearchConfig>;
+  factors?: Factors;
+  ui?: Partial<UiState>;
+}
+
 export interface AppConfig {
   search: SearchConfig;
   factors: Factors;
