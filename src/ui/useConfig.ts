@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { DEFAULT_CONFIG } from '../core/defaultConfig';
-import type { AppConfig, CommuteMode } from '../core/types';
+import { decodeConfig, encodeConfig } from '../core/shareUrl';
+import type { AppConfig, CommuteMode, StoredConfig } from '../core/types';
 import { COMMUTE_MODES } from '../core/types';
 
 const STORAGE_KEY = 'my-next-house/config/v1';
@@ -15,7 +16,18 @@ const STORAGE_KEY = 'my-next-house/config/v1';
 export function hydrate(stored: string | null): AppConfig {
   if (!stored) return DEFAULT_CONFIG;
   try {
-    const saved = JSON.parse(stored) as Partial<AppConfig>;
+    return hydratePartial(JSON.parse(stored) as StoredConfig);
+  } catch {
+    return DEFAULT_CONFIG;
+  }
+}
+
+/**
+ * Merge a partial config over the defaults. Shared by the localStorage and the
+ * share-link paths, so a link and a stored config are hydrated identically.
+ */
+export function hydratePartial(saved: StoredConfig): AppConfig {
+  {
     const factors = { ...DEFAULT_CONFIG.factors };
     for (const [key, spec] of Object.entries(saved.factors ?? {})) {
       const base = factors[key];
@@ -41,8 +53,6 @@ export function hydrate(stored: string | null): AppConfig {
     search.excludedGeoids = Array.isArray(search.excludedGeoids) ? search.excludedGeoids : [];
     search.excludedCounties = Array.isArray(search.excludedCounties) ? search.excludedCounties : [];
     return { search, factors, ui };
-  } catch {
-    return DEFAULT_CONFIG;
   }
 }
 
@@ -62,14 +72,33 @@ export function resetsPage(patch: Partial<AppConfig['ui']>): boolean {
   return Object.keys(patch).some((k) => (ROW_KEYS as readonly string[]).includes(k));
 }
 
+const SHARE_PARAM = 's';
+
+/** The initial config: a share link in the URL wins over stored config. */
+function initialConfig(): AppConfig {
+  if (typeof window === 'undefined') return DEFAULT_CONFIG;
+  const shared = decodeConfig(new URLSearchParams(window.location.search).get(SHARE_PARAM));
+  if (shared) return hydratePartial(shared);
+  return hydrate(localStorage.getItem(STORAGE_KEY));
+}
+
 export function useConfig() {
-  const [config, setConfig] = useState<AppConfig>(() =>
-    hydrate(typeof localStorage === 'undefined' ? null : localStorage.getItem(STORAGE_KEY)),
-  );
+  const [config, setConfig] = useState<AppConfig>(initialConfig);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
   }, [config]);
+
+  // Keep the URL a shareable snapshot of the search. Only the scoring config
+  // affects the link, so browsing (sort, page, map limit) never rewrites it;
+  // replaceState, not push, so dragging a slider does not fill the history.
+  useEffect(() => {
+    const encoded = encodeConfig(config);
+    const url = new URL(window.location.href);
+    if (encoded) url.searchParams.set(SHARE_PARAM, encoded);
+    else url.searchParams.delete(SHARE_PARAM);
+    window.history.replaceState(null, '', url);
+  }, [config.search, config.factors]);
 
   const setWeight = useCallback((key: string, weight: number) => {
     setConfig((c) => {

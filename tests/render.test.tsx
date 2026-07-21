@@ -265,9 +265,26 @@ describeWithData('Results', () => {
   });
 
   it('says how many towns are hidden rather than silently omitting them', () => {
-    // Glen Rock and hundreds like it sit below the floor; the count must be shown.
-    expect(html).toContain('hidden-note');
-    expect(html).toMatch(/towns? (is|are) hidden — thinner data than the \d+% coverage floor/);
+    // Rendered against a coverage floor high enough that some towns fall below
+    // it, so the branch is exercised no matter how complete the live data is --
+    // a universally-present factor can otherwise lift the last town over a low
+    // floor and leave nothing hidden.
+    const strict = { ...DEFAULT_CONFIG, search: { ...DEFAULT_CONFIG.search, minCoverage: 0.99 } };
+    const strictHtml = renderToString(
+      <Results
+        towns={rankTowns(allTowns, strict)}
+        config={strict}
+        exclusions={exclusions}
+        totalTowns={allTowns.length}
+        onWeight={noop}
+        onMin={noop}
+        onUi={noop}
+        onCommuteModes={noop}
+        onOpenSettings={noop}
+      />,
+    );
+    expect(strictHtml).toContain('hidden-note');
+    expect(strictHtml).toMatch(/towns? (is|are) hidden — thinner data than the \d+% coverage floor/);
   });
 
   it('gives every column an explicit width so the table need not scroll', () => {
@@ -382,8 +399,11 @@ describeWithData('FactorWeights', () => {
     const groups = (html.match(/class="provenance"/g) ?? []).length;
     expect(groups).toBe(Object.keys(DEFAULT_CONFIG.factors).length);
     expect(html).toMatch(/<div class="provenance"><span class="source">/);
-    // The name is a sibling of the group, not inside it.
-    expect(html).toMatch(/<span class="name">[^<]*<\/span><div class="provenance">/);
+    // The name -- its colour swatch followed by the label -- is a sibling of the
+    // group, not inside it.
+    expect(html).toMatch(
+      /<span class="name"><span class="factor-swatch"[^>]*><\/span>[^<]*<\/span><div class="provenance">/,
+    );
   });
 
   it('separates the two facts with a real node, not generated content', () => {
