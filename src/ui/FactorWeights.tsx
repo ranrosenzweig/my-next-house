@@ -13,6 +13,12 @@ const THIN_COVERAGE = 0.25;
 /** Falls back for a factor with no entry in FACTOR_CUTOFF -- a bare number. */
 const NO_UNIT = { suffix: '', step: 1, scale: 1 };
 
+/** Number of categorical hues (--cat-1..--cat-N) in the stylesheet. */
+const PALETTE = 9;
+
+/** Stable colour for a factor, keyed on its position so it holds as weights change. */
+const colorOf = (index: number) => `var(--cat-${(index % PALETTE) + 1})`;
+
 interface Props {
   config: AppConfig;
   /** The scored set, for per-factor coverage. Post-filter: what is actually ranked. */
@@ -126,8 +132,42 @@ export function FactorWeights({ config, towns, onWeight, onMin, onUi, onCommuteM
           factor are kept, not excluded.
         </p>
 
+        {/* The 100% weight split, one segment per weighted factor. A visual
+            summary of the sliders below; the grid's colour swatches are its
+            legend. role="img" with a spelled-out label because the shares are
+            already in the grid -- the bar reinforces, it does not add facts. */}
+        {totalWeight > 0 && (
+          <div
+            className="weight-bar"
+            role="img"
+            aria-label={
+              'Weight split — ' +
+              entries
+                .filter(([, spec]) => spec.weight > 0)
+                .map(
+                  ([, spec]) => `${spec.label} ${Math.round((spec.weight / totalWeight) * 100)}%`,
+                )
+                .join(', ')
+            }
+          >
+            {entries.map(([key, spec], i) =>
+              spec.weight > 0 ? (
+                <div
+                  key={key}
+                  className="weight-bar-seg"
+                  style={{
+                    width: `${(spec.weight / totalWeight) * 100}%`,
+                    background: colorOf(i),
+                  }}
+                  title={`${spec.label} — ${Math.round((spec.weight / totalWeight) * 100)}%`}
+                />
+              ) : null,
+            )}
+          </div>
+        )}
+
         <div className="factor-grid">
-          {entries.map(([key, spec]) => {
+          {entries.map(([key, spec], i) => {
             const n = measured(key);
             const share = towns.length > 0 ? n / towns.length : null;
             // Only a problem where the weight is actually being applied.
@@ -136,7 +176,17 @@ export function FactorWeights({ config, towns, onWeight, onMin, onUi, onCommuteM
               <div key={key}>
                 <div className="factor-row">
                   <div className="meta">
-                    <span className="name">{spec.label}</span>
+                    <span className="name">
+                      {/* Same colour as this factor's bar segment, so the bar
+                          and the grid read as one legend. Hollow when the
+                          factor carries no weight and has no segment. */}
+                      <span
+                        className={`factor-swatch${spec.weight > 0 ? '' : ' off'}`}
+                        style={spec.weight > 0 ? { background: colorOf(i) } : undefined}
+                        aria-hidden="true"
+                      />
+                      {spec.label}
+                    </span>
                     {/* Source and coverage answer the same question -- how far
                         to trust this factor -- so they share a line. Grouped in
                         the DOM rather than left to flex-wrap, so the two-line
