@@ -55,7 +55,13 @@ await server.listen();
 const url = server.resolvedUrls.local[0];
 console.log(`serving ${url}\n`);
 
-const page = await browser.newPage({ viewport: { width: 1400, height: 1000 }, deviceScaleFactor: 2 });
+// A context, not a bare page, so the share-link copy has clipboard permission.
+const context = await browser.newContext({
+  viewport: { width: 1400, height: 1000 },
+  deviceScaleFactor: 2,
+  permissions: ['clipboard-read', 'clipboard-write'],
+});
+const page = await context.newPage();
 const consoleErrors = [];
 page.on('pageerror', (e) => consoleErrors.push(`pageerror: ${e.message}`));
 page.on('console', (m) => {
@@ -192,6 +198,28 @@ const narrow = await page.evaluate(() => ({
 check(narrow.scroll <= narrow.client, 'no sideways scroll at 390px', `${narrow.scroll} vs ${narrow.client}`);
 await page.screenshot({ path: `${OUT}/narrow.png`, fullPage: true });
 await page.setViewportSize({ width: 1400, height: 1000 });
+
+// Share link: the copy button must put the current URL on the clipboard, and
+// that URL must carry the tuned search so a fresh session restores it.
+console.log('Share link');
+await page.getByRole('tab', { name: 'Results' }).click();
+const slider = page.locator('.factor-row input[type=range]').first();
+await slider.focus();
+for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+await page.waitForTimeout(150);
+const urlHasShare = new URL(page.url()).searchParams.has('s');
+check(urlHasShare, 'editing the search writes a share param to the URL');
+await page.locator('.share-link').click();
+await page.waitForTimeout(120);
+const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+const label = await page.locator('.share-link').textContent();
+// The label flips only when writeText resolves; the clipboard read confirms it
+// is the current URL that landed there.
+check(
+  label?.includes('copied') && clip === page.url(),
+  'the copy button copies the current URL',
+  `label "${label}", clip ${clip === page.url() ? 'matches' : 'differs'}`,
+);
 
 console.log('Console');
 check(consoleErrors.length === 0, 'no console or page errors', consoleErrors.join(' | '));

@@ -14,6 +14,31 @@ interface Dataset {
 
 type Tab = 'results' | 'glossary' | 'settings';
 
+/**
+ * Copies the current URL, which `useConfig` keeps as a snapshot of the search.
+ * The link carries the weights, cutoffs, and filters -- not who is browsing --
+ * so a partner opens the same ranking.
+ */
+function ShareLink() {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Clipboard needs a secure context (https or localhost); if it is denied
+      // the URL is still shareable straight from the address bar.
+      setCopied(false);
+    }
+  };
+  return (
+    <button className="share-link" onClick={copy} aria-live="polite">
+      {copied ? 'Link copied' : 'Copy share link'}
+    </button>
+  );
+}
+
 export function App() {
   const { config, setWeight, setMin, setTarget, setSearch, setUi, setCommuteModes, reset } =
     useConfig();
@@ -55,9 +80,12 @@ export function App() {
           </div>
         </div>
         {data && (
-          <div className="count">
-            {data.towns.length.toLocaleString()} towns · data{' '}
-            {new Date(data.generated).toLocaleDateString()}
+          <div className="masthead-meta">
+            <ShareLink />
+            <div className="count">
+              {data.towns.length.toLocaleString()} towns · data{' '}
+              {new Date(data.generated).toLocaleDateString()}
+            </div>
           </div>
         )}
       </header>
