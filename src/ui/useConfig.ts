@@ -36,6 +36,10 @@ export function hydrate(stored: string | null): AppConfig {
     // commute factor unscoreable.
     const modes = (search.commuteModes ?? []).filter((m) => COMMUTE_MODES.includes(m));
     search.commuteModes = modes.length > 0 ? modes : DEFAULT_CONFIG.search.commuteModes;
+    // New array fields: guard against malformed storage, since both are fed to
+    // Set() and .length in the filters.
+    search.excludedGeoids = Array.isArray(search.excludedGeoids) ? search.excludedGeoids : [];
+    search.excludedCounties = Array.isArray(search.excludedCounties) ? search.excludedCounties : [];
     return { search, factors, ui };
   } catch {
     return DEFAULT_CONFIG;

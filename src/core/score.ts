@@ -18,7 +18,7 @@ import type {
   ScoredTown,
   Town,
 } from './types';
-import { COMMUTE_KEY } from './types';
+import { COMMUTE_KEY, countyKey } from './types';
 
 export const SCALE = 10;
 
@@ -244,6 +244,22 @@ function activeFilters(config: AppConfig): { key: string; passes: (t: Town) => b
     { key: 'maxCommuteMinutes', passes: (t: Town) => within(t.values.commute_minutes ?? null, search.maxCommuteMinutes, 'max') },
     { key: 'maxHomePrice', passes: (t: Town) => within(t.values.median_home_price ?? null, search.maxHomePrice, 'max') },
   ];
+
+  // Explicit exclusions are definite, not "unknown is not yet excluded": the
+  // buyer named these outright. Added only when non-empty so an empty list does
+  // not become an always-passing filter cluttering the exclusion breakdown.
+  if (search.excludedGeoids.length > 0) {
+    const set = new Set(search.excludedGeoids);
+    filters.push({ key: 'excludedGeoids', passes: (t: Town) => !set.has(t.geoid) });
+  }
+  if (search.excludedCounties.length > 0) {
+    const set = new Set(search.excludedCounties);
+    // A town with no county cannot match an excluded one, so it is kept.
+    filters.push({
+      key: 'excludedCounties',
+      passes: (t: Town) => t.county === null || !set.has(countyKey(t.state, t.county)),
+    });
+  }
 
   for (const [key, spec] of Object.entries(factors)) {
     // Only higher_better carries a cutoff, and only when one is actually set.

@@ -1,10 +1,114 @@
-import type { AppConfig } from '../core/types';
+import { useMemo, useState } from 'react';
+
+import type { AppConfig, Town } from '../core/types';
+import { countyKey } from '../core/types';
 
 interface Props {
   config: AppConfig;
+  /** The full dataset, for the town and county pickers below. */
+  towns: Town[];
   onTarget: (key: string, target: number) => void;
   onSearch: (patch: Partial<AppConfig['search']>) => void;
   onReset: () => void;
+}
+
+interface Option {
+  /** Stored value: a GEOID for towns, a `STATE|County` key for counties. */
+  key: string;
+  /** What the buyer sees and types to add it. */
+  display: string;
+}
+
+/** Strip the trailing " County" so a chip reads "Bergen (NJ)", not "Bergen County (NJ)". */
+const shortCounty = (county: string) => county.replace(/ County$/, '');
+
+/**
+ * Add-and-remove list of outright exclusions.
+ *
+ * A datalist rather than a 1,850-option select: the buyer types a few letters
+ * and the browser filters. Matching is by the exact display string, so an
+ * ambiguous partial never resolves to the wrong GEOID -- names are not unique,
+ * and the county and state in the label are what tell two same-named towns apart.
+ */
+function ExcludeControl({
+  id,
+  title,
+  hint,
+  placeholder,
+  options,
+  selected,
+  onChange,
+}: {
+  id: string;
+  title: string;
+  hint: string;
+  placeholder: string;
+  options: Option[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [text, setText] = useState('');
+  const byDisplay = useMemo(() => new Map(options.map((o) => [o.display, o.key])), [options]);
+  const byKey = useMemo(() => new Map(options.map((o) => [o.key, o.display])), [options]);
+  const selectedSet = new Set(selected);
+  // Only offer what is not already excluded, so the list shrinks as you pick.
+  const available = options.filter((o) => !selectedSet.has(o.key));
+
+  const add = (display: string) => {
+    const key = byDisplay.get(display);
+    if (key && !selectedSet.has(key)) onChange([...selected, key]);
+  };
+
+  return (
+    <div className="exclude-row">
+      <label htmlFor={id}>
+        <strong>{title}</strong>
+      </label>
+      <span className="hint">{hint}</span>
+      <input
+        id={id}
+        list={`${id}-list`}
+        value={text}
+        placeholder={placeholder}
+        onChange={(e) => {
+          const v = e.target.value;
+          // Picking a datalist option fires change with the full display string;
+          // add it and clear the box rather than leaving the name sitting there.
+          if (byDisplay.has(v)) {
+            add(v);
+            setText('');
+          } else {
+            setText(v);
+          }
+        }}
+      />
+      <datalist id={`${id}-list`}>
+        {available.map((o) => (
+          <option key={o.key} value={o.display} />
+        ))}
+      </datalist>
+
+      {selected.length > 0 && (
+        <div className="chip-list">
+          {selected.map((key) => {
+            const label = byKey.get(key) ?? key;
+            return (
+              <span className="exclude-chip" key={key}>
+                {label}
+                <button
+                  type="button"
+                  aria-label={`Remove ${label}`}
+                  onClick={() => onChange(selected.filter((k) => k !== key))}
+                >
+                  ×
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -35,8 +139,37 @@ function ThousandsInput({
   );
 }
 
-export function Settings({ config, onTarget, onSearch, onReset }: Props) {
+export function Settings({ config, towns, onTarget, onSearch, onReset }: Props) {
   const targetFactors = Object.entries(config.factors).filter(([, s]) => s.mode === 'target');
+
+  // Counties present in the data, keyed by state so NJ Essex and NY Essex stay
+  // distinct. Deduped, then sorted by the label the buyer reads.
+  const countyOptions = useMemo<Option[]>(() => {
+    const seen = new Map<string, string>();
+    for (const t of towns) {
+      if (!t.county) continue;
+      const key = countyKey(t.state, t.county);
+      if (!seen.has(key)) seen.set(key, `${shortCounty(t.county)} (${t.state})`);
+    }
+    return [...seen]
+      .map(([key, display]) => ({ key, display }))
+      .sort((a, b) => a.display.localeCompare(b.display));
+  }, [towns]);
+
+  // Every town, keyed by GEOID. The county and state in the label are what tell
+  // two same-named towns apart when the buyer is typing.
+  const townOptions = useMemo<Option[]>(
+    () =>
+      towns
+        .map((t) => ({
+          key: t.geoid,
+          display: t.county
+            ? `${t.town}, ${shortCounty(t.county)} (${t.state})`
+            : `${t.town} (${t.state})`,
+        }))
+        .sort((a, b) => a.display.localeCompare(b.display)),
+    [towns],
+  );
 
   return (
     <div className="panel">
@@ -132,6 +265,36 @@ export function Settings({ config, onTarget, onSearch, onReset }: Props) {
             <span className="k-suffix">%</span>
           </div>
         </div>
+      </fieldset>
+
+      <hr className="divider" />
+
+      <fieldset className="settings-grid">
+        <legend>Exclude places</legend>
+        <p className="note" style={{ margin: '-6px 0 6px' }}>
+          Named towns and counties are dropped outright, whatever they score.
+          Everything else is still ranked.
+        </p>
+
+        <ExcludeControl
+          id="exclude-county"
+          title="Exclude counties"
+          hint="Every town in the county is removed."
+          placeholder="Type a county…"
+          options={countyOptions}
+          selected={config.search.excludedCounties}
+          onChange={(excludedCounties) => onSearch({ excludedCounties })}
+        />
+
+        <ExcludeControl
+          id="exclude-town"
+          title="Exclude towns"
+          hint="County and state in each name tell same-named towns apart."
+          placeholder="Type a town…"
+          options={townOptions}
+          selected={config.search.excludedGeoids}
+          onChange={(excludedGeoids) => onSearch({ excludedGeoids })}
+        />
       </fieldset>
 
       <hr className="divider" />
