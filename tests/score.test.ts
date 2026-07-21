@@ -309,6 +309,54 @@ describe('factor cutoffs', () => {
   });
 });
 
+describe('place exclusions', () => {
+  const town = (name: string, state: 'NJ' | 'NY', county: string | null): Town => ({
+    geoid: `geoid-${name}`, town: name, state, county, lat: null, lon: null,
+    values: { population: 10_000, commute_minutes: 30, median_home_price: 500_000, school_quality: 80 },
+  });
+
+  const withExclusions = (patch: Partial<AppConfig['search']>): AppConfig => ({
+    ...CONFIG,
+    search: { ...CONFIG.search, ...patch },
+  });
+
+  it('drops a town by GEOID, keeping its same-named twin', () => {
+    // NJ has six Washington townships; excluding one must not take the others.
+    const a = town('Washington', 'NJ', 'Warren County');
+    const b = { ...town('Washington', 'NJ', 'Morris County'), geoid: 'geoid-Washington-2' };
+    const kept = rankTowns([a, b], withExclusions({ excludedGeoids: [a.geoid] })).map((t) => t.geoid);
+    expect(kept).toEqual(['geoid-Washington-2']);
+  });
+
+  it('excludes a county only in the state named, since names recur', () => {
+    // Essex County exists in both NJ and NY; the state|county key must not
+    // sweep out the wrong state's towns.
+    const njEssex = town('Montclair', 'NJ', 'Essex County');
+    const nyEssex = town('Elizabethtown', 'NY', 'Essex County');
+    const kept = rankTowns(
+      [njEssex, nyEssex],
+      withExclusions({ excludedCounties: ['NJ|Essex County'] }),
+    ).map((t) => t.town);
+    expect(kept).toEqual(['Elizabethtown']);
+  });
+
+  it('keeps a town whose county is unknown, since it cannot match one', () => {
+    const noCounty = town('Nowhere', 'NY', null);
+    const kept = rankTowns([noCounty], withExclusions({ excludedCounties: ['NY|Somewhere County'] }));
+    expect(kept).toHaveLength(1);
+  });
+
+  it('attributes an excluded town to the exclusion, and agrees with rankTowns', () => {
+    const a = town('drop', 'NJ', 'Bergen County');
+    const b = town('keep', 'NJ', 'Bergen County');
+    const config = withExclusions({ excludedGeoids: [a.geoid] });
+    const out = explainExclusions([a, b], config);
+    expect(out.total).toBe(1);
+    expect(out.soleCause.excludedGeoids).toBe(1);
+    expect(out.total + rankTowns([a, b], config).length).toBe(2);
+  });
+});
+
 describe('explainScore: where a score comes from', () => {
   // The ground-truth set scores every town at full coverage, so it exercises
   // the all-present case; a hand-built town covers the missing-data case.
