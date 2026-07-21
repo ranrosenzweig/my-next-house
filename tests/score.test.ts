@@ -147,7 +147,7 @@ const CONFIG: AppConfig = {
   ui: DEFAULT_CONFIG.ui,
   search: {
     minPopulation: 5_000, maxCommuteMinutes: 75, maxHomePrice: 1_500_000,
-    minCoverage: 0.6, commuteModes: ['train'],
+    minCoverage: 0.6, commuteModes: ['train'], excludedGeoids: [], excludedCounties: [],
   },
   factors: {
     school_quality: { mode: 'higher_better', weight: 3, label: 'Schools', source: 'nj doe' },

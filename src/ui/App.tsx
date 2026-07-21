@@ -107,7 +107,13 @@ export function App() {
           the scorer used rather than a description of them. */}
       {data && tab === 'glossary' && <Glossary config={config} towns={ranked} />}
       {data && tab === 'settings' && (
-        <Settings config={config} onTarget={setTarget} onSearch={setSearch} onReset={reset} />
+        <Settings
+          config={config}
+          towns={data.towns}
+          onTarget={setTarget}
+          onSearch={setSearch}
+          onReset={reset}
+        />
       )}
     </div>
   );

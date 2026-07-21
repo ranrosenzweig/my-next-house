@@ -511,7 +511,7 @@ describeWithData('TownMap legend', () => {
 
 describe('Settings', () => {
   const html = renderToString(
-    <Settings config={DEFAULT_CONFIG} onTarget={noop} onSearch={noop} onReset={noop} />,
+    <Settings config={DEFAULT_CONFIG} towns={allTowns} onTarget={noop} onSearch={noop} onReset={noop} />,
   );
 
   it('exposes the home-price target, since it drives the target-mode ranking', () => {

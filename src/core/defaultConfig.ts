@@ -20,6 +20,9 @@ export const DEFAULT_CONFIG: AppConfig = {
     minCoverage: 0.5,
     /** Train only by default — it is the mode with real, validated schedule data. */
     commuteModes: ['train'],
+    /** No towns or counties excluded by default; the buyer adds them in Settings. */
+    excludedGeoids: [],
+    excludedCounties: [],
   },
   ui: {
     // Open by default: a table below a collapsed panel invites reading the
@@ -60,6 +63,11 @@ export const DEFAULT_CONFIG: AppConfig = {
       label: 'Walkable amenities', short: 'Walkable',
       source: 'OpenStreetMap — places within 1.5 km of the centre',
     },
+    recreation_count: {
+      mode: 'higher_better', weight: 1,
+      label: 'Recreation facilities', short: 'Recreation',
+      source: 'OpenStreetMap — parks and playgrounds within 3 km of the centre',
+    },
     healthcare_index: {
       mode: 'higher_better', weight: 1,
       label: 'Healthcare', short: 'Health',
@@ -89,6 +97,7 @@ export const COMMUTE_SOURCE: Record<string, { label: string; source: string }> =
 export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
   school_quality: (v) => `${v.toFixed(0)}%`,
   amenity_count: (v) => v.toFixed(0),
+  recreation_count: (v) => v.toFixed(0),
   jewish_community: (v) => `${v.toFixed(0)}%`,
   commute_minutes: (v) => `${v.toFixed(0)} min`,
   // Grouped, so a $1M town reads "$1,000k" rather than "$1000k" -- with the
@@ -112,6 +121,7 @@ export const FACTOR_CUTOFF: Record<string, { suffix: string; step: number; scale
   school_quality: { suffix: '%', step: 5, scale: 1 },
   jewish_community: { suffix: '%', step: 5, scale: 1 },
   amenity_count: { suffix: '', step: 10, scale: 1 },
+  recreation_count: { suffix: '', step: 5, scale: 1 },
   healthcare_index: { suffix: '', step: 0.5, scale: 1 },
   household_income: { suffix: 'K', step: 10, scale: 1000 },
   insured_rate: { suffix: '%', step: 1, scale: 1 },

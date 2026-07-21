@@ -22,6 +22,20 @@
   --warning: #8a5500;
   --accent-wash: rgba(42, 120, 214, 0.08);
 
+  /* Categorical palette for the weight-split bar. One stable hue per factor,
+     assigned by factor order so a segment keeps its colour as others drop to
+     zero. Themed below -- these near-white-surface values are muted rather than
+     vivid; the dark set is brightened. */
+  --cat-1: #2a78d6;
+  --cat-2: #2f9e8f;
+  --cat-3: #5b9b3e;
+  --cat-4: #b98a1e;
+  --cat-5: #cf6d33;
+  --cat-6: #cc5450;
+  --cat-7: #b1568f;
+  --cat-8: #7a6fce;
+  --cat-9: #6b7480;
+
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
@@ -40,6 +54,15 @@
     --good: #3fc93f;
     --warning: #f0b429;
     --accent-wash: rgba(57, 135, 229, 0.12);
+    --cat-1: #4c93e6;
+    --cat-2: #3cb9a7;
+    --cat-3: #6fb84f;
+    --cat-4: #d9a637;
+    --cat-5: #e08347;
+    --cat-6: #e26b66;
+    --cat-7: #cf6ca8;
+    --cat-8: #9384e0;
+    --cat-9: #8a94a1;
   }
 }
 
@@ -57,6 +80,15 @@
   --good: #3fc93f;
   --warning: #f0b429;
   --accent-wash: rgba(57, 135, 229, 0.12);
+  --cat-1: #4c93e6;
+  --cat-2: #3cb9a7;
+  --cat-3: #6fb84f;
+  --cat-4: #d9a637;
+  --cat-5: #e08347;
+  --cat-6: #e26b66;
+  --cat-7: #cf6ca8;
+  --cat-8: #9384e0;
+  --cat-9: #8a94a1;
 }
 
 * { box-sizing: border-box; }
@@ -295,7 +327,23 @@ tbody tr:hover .factor-bar-fill { opacity: 1; }
    the ~75 characters a reader tracks comfortably. */
 /* Capped measure, and clear of the first factor: at full width it was one
    ~150-character line, and once wrapped it ran straight into "Schools". */
-.weights .note { max-width: 78ch; margin-bottom: 18px; }
+.weights .note { max-width: 78ch; margin-bottom: 14px; }
+
+/* One 100%-wide bar split into a segment per weighted factor -- the ratio the
+   sliders below add up to, shown at a glance. The grid beneath is its legend:
+   each factor name carries the same colour swatch. Segments butt together with
+   a hairline of the container behind them. */
+.weight-bar {
+  display: flex; gap: 1px; height: 12px; margin-bottom: 20px;
+  border-radius: 6px; overflow: hidden; background: var(--gridline);
+}
+.weight-bar-seg { min-width: 3px; }
+/* Legend swatch beside each factor name. Filled to the factor's colour when it
+   carries weight; a hollow outline when it is at zero and absent from the bar. */
+.factor-swatch {
+  width: 9px; height: 9px; border-radius: 2px; flex: none;
+}
+.factor-swatch.off { background: transparent; box-shadow: inset 0 0 0 1px var(--baseline); }
 
 /* Towns are dropped twice over -- once by the search filters, once by the
    coverage floor. Both say so rather than silently showing a short list. */
@@ -394,7 +442,7 @@ button.linky {
 /* The row contributes its cells to the subgrid rather than boxing them. */
 .factor-row { display: contents; }
 .factor-row .meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.35; }
-.factor-row .name { font-weight: 600; }
+.factor-row .name { font-weight: 600; display: inline-flex; align-items: center; gap: 7px; }
 
 /* Source and coverage on one line. Stacked, they were two 12px muted lines of
    identical weight and read as a paragraph rather than as two facts -- and
@@ -487,6 +535,26 @@ legend { font-weight: 600; padding: 0; margin-bottom: 10px; }
 .k-input input[type='number'] { flex: 1; min-width: 0; }
 .k-suffix { color: var(--text-muted); font-size: 12px; white-space: nowrap; min-width: 44px; }
 
+/* Exclusion pickers: label and hint on one line, the add box and the chips of
+   what is already excluded stacked beneath, full width so long town names wrap. */
+.exclude-row { display: grid; grid-template-columns: 200px 1fr; gap: 4px 14px; align-items: baseline; }
+.exclude-row input[list] {
+  grid-column: 1 / -1; font: inherit; width: 100%; padding: 6px 9px; margin-top: 4px;
+  background: var(--surface); color: var(--text-primary);
+  border: 1px solid var(--baseline); border-radius: 7px;
+}
+.chip-list { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.exclude-chip {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
+  padding: 3px 6px 3px 11px; border-radius: 999px;
+  border: 1px solid var(--baseline); background: var(--surface); color: var(--text-primary);
+}
+.exclude-chip button {
+  font: inherit; font-size: 15px; line-height: 1; cursor: pointer;
+  border: 0; background: none; color: var(--text-muted); padding: 0 2px;
+}
+.exclude-chip button:hover { color: var(--text-primary); }
+
 button.action {
   font: inherit; cursor: pointer; padding: 8px 14px; border-radius: 8px;
   border: 1px solid var(--baseline); background: var(--surface); color: var(--text-primary);
@@ -495,6 +563,7 @@ button.action:hover { background: var(--accent-wash); }
 
 @media (max-width: 640px) {
   .field-row { grid-template-columns: 1fr; gap: 6px; }
+  .exclude-row { grid-template-columns: 1fr; }
   /* Stacked: one column, so every subgrid cell gets its own line. */
   .factor-grid, .factor-grid > * { grid-template-columns: 1fr; }
   .mode-row { grid-column: 1 / -1; }

@@ -13,6 +13,8 @@ const FILTER_LABEL: Record<string, string> = {
   maxCommuteMinutes: 'max commute',
   minPopulation: 'min population',
   maxHomePrice: 'max home price',
+  excludedGeoids: 'excluded towns',
+  excludedCounties: 'excluded counties',
 };
 
 /**

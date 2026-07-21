@@ -86,7 +86,22 @@ export interface SearchConfig {
   minCoverage: number;
   /** Modes you would consider. The commute factor scores the best of them. */
   commuteModes: CommuteMode[];
+  /**
+   * Towns excluded outright, by Census GEOID. Keyed by GEOID, never name -- NJ
+   * has six distinct townships called "Washington" and excluding by name would
+   * drop all six.
+   */
+  excludedGeoids: string[];
+  /**
+   * Counties excluded outright, keyed `STATE|County` (e.g. `NY|Essex County`).
+   * The state prefix is required: Essex, Warren, and Washington are county names
+   * in both NJ and NY, so a bare name would exclude the wrong state's towns too.
+   */
+  excludedCounties: string[];
 }
+
+/** The `STATE|County` key an excluded county is stored under. */
+export const countyKey = (state: string, county: string): string => `${state}|${county}`;
 
 /**
  * How the user has arranged the results view.
