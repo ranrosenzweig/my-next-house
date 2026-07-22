@@ -40,52 +40,72 @@ export const DEFAULT_CONFIG: AppConfig = {
     school_quality: {
       mode: 'higher_better', weight: 3,
       label: 'Schools', short: 'Schools',
+      description:
+        'The share of students scoring proficient on state tests — the closest public read on how good the local schools are.',
       source: 'EDFacts SY2017-18 — measured (% proficient)', verified: '2026-07-18',
     },
     jewish_community: {
       mode: 'higher_better', weight: 3,
       label: 'Jewish community', short: 'Jewish',
+      description:
+        'How established the local Jewish community is — synagogues, day schools, and kosher amenities — compiled by hand where no dataset exists.',
       source: 'curated — no API exists',
     },
     commute_minutes: {
       mode: 'lower_better', weight: 2,
       label: 'NYC commute', short: 'Commute',
+      description:
+        'How long the trip into Manhattan takes on your selected modes — the daily cost of living outside the city.',
       source: 'best of the selected modes',
     },
     median_home_price: {
       mode: 'target', target: 1_000_000, weight: 2,
       label: 'Home price', short: 'Price',
+      description:
+        "The typical home value in the town, from Zillow's home-value index — the price of getting in.",
       source: 'Zillow ZHVI — measured', verified: '2026-07-18',
     },
     effective_tax_rate: {
       mode: 'lower_better', weight: 1.5,
       label: 'Property tax rate', short: 'Tax',
+      description:
+        'Yearly property tax as a percentage of home value — the recurring cost of owning, on top of the price.',
       source: 'NJ Div. of Taxation 2024 — effective rate, validated exact; NY not covered',
       verified: '2026-07-22',
     },
     amenity_count: {
       mode: 'higher_better', weight: 1,
       label: 'Walkable amenities', short: 'Walkable',
+      description:
+        'How many shops, restaurants, and services sit within a short walk of the town centre — a proxy for walkable daily life.',
       source: 'OpenStreetMap — places within 1.5 km of the centre',
     },
     recreation_count: {
       mode: 'higher_better', weight: 1,
       label: 'Recreation facilities', short: 'Recreation',
+      description:
+        'Parks and playgrounds within a few kilometres of the centre — access to green and play space.',
       source: 'OpenStreetMap — parks and playgrounds within 3 km of the centre',
     },
     healthcare_index: {
       mode: 'higher_better', weight: 1,
       label: 'Healthcare', short: 'Health',
+      description:
+        'How reachable and well-rated nearby hospitals and medical care are.',
       source: 'curated — CMS Care Compare pending',
     },
     household_income: {
       mode: 'higher_better', weight: 0.5,
       label: 'Household income', short: 'Income',
+      description:
+        "Median household income — a proxy for the area's affluence and economic stability.",
       source: 'Census ACS B19013 — measured', verified: '2026-07-18',
     },
     insured_rate: {
       mode: 'higher_better', weight: 0.5,
       label: 'Insured rate', short: 'Insured',
+      description:
+        'The share of residents with health insurance — a proxy for economic security and access to care.',
       source: 'Census ACS S2701 — measured', verified: '2026-07-18',
     },
   },

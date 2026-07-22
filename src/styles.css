@@ -406,6 +406,10 @@ button.linky {
 .doc-name { font-weight: 600; }
 .doc-weight { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .factor-doc dd { margin: 0; }
+/* The lead sentence: what the factor is. Given the primary colour and a touch
+   more size so it reads as the answer, with the source and coverage as detail
+   beneath it. */
+.doc-about { margin: 0 0 7px; font-size: 14px; color: var(--text-primary); line-height: 1.5; }
 .doc-line { margin: 0 0 4px; font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
 /* Fixed label column so the keys form a column the eye can run down. */
 .doc-key {

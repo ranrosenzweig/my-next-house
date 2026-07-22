@@ -7,8 +7,9 @@ import { COMMUTE_MODES } from '../core/types';
  *
  * Everything here is derived from the live config and the current result set
  * rather than written out by hand, so it cannot drift from what the scorer
- * actually does. The one exception is the prose in `Method`, which describes
- * `composite()` and has to be kept honest by reading it.
+ * actually does. The exceptions are the authored prose: each factor's
+ * `description` (what it measures) and the `Method` steps (which describe
+ * `composite()`) — both kept honest by reading, not generated.
  */
 
 interface Props {
@@ -70,6 +71,7 @@ export function Glossary({ config, towns }: Props) {
                   </span>
                 </dt>
                 <dd>
+                  {spec.description && <p className="doc-about">{spec.description}</p>}
                   <p className="doc-line">{direction(key, spec)}</p>
                   <p className="doc-line">
                     <span className="doc-key">Source </span>
