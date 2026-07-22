@@ -201,8 +201,6 @@ interface ZhviIndex {
   byCounty: Map<string, number>;
   /** `name|state` -- safe only when the name is unique on both sides. */
   byName: Map<string, number>;
-  /** `name|state` -> county, to fill in NY, whose Census NAME omits it. */
-  countyByName: Map<string, string>;
   asOf: string;
 }
 
@@ -225,7 +223,6 @@ async function fetchZhvi(): Promise<ZhviIndex> {
 
   const byCounty = new Map<string, number>();
   const byName = new Map<string, number>();
-  const countyByName = new Map<string, string>();
   let asOf = '';
 
   for (const line of lines.slice(1)) {
@@ -248,10 +245,9 @@ async function fetchZhvi(): Promise<ZhviIndex> {
     const county = row[col.county] ?? '';
     byCounty.set(`${name}|${state}|${county}`, value);
     byName.set(`${name}|${state}`, value);
-    if (county) countyByName.set(`${name}|${state}`, county);
   }
 
-  return { byCounty, byName, countyByName, asOf };
+  return { byCounty, byName, asOf };
 }
 
 /**
@@ -272,6 +268,47 @@ function lookupZhvi(
   }
   if (ambiguousNames.has(`${town.town}|${town.state}`)) return null;
   return zhvi.byName.get(`${town.town}|${town.state}`) ?? null;
+}
+
+const NY_PLACE_COUNTY_URL =
+  'https://www2.census.gov/geo/docs/reference/codes2020/place_by_cou/' +
+  'st36_ny_place_by_county2020.txt';
+
+/**
+ * County for a NY place, keyed on GEOID -- the authoritative Census source.
+ *
+ * NY's Census NAME omits the county (places can straddle county lines), so
+ * county was previously back-filled from Zillow by name. That left 600+ real
+ * towns -- Salisbury, Ossining, Harrison -- blank, and mislabelled a handful
+ * more. This pipe-delimited file lists every NY place with its county, keyed on
+ * STATEFP+PLACEFP, which is exactly our GEOID.
+ *
+ * Places that straddle counties appear once per county; per the repo's rule we
+ * leave those null rather than guess, so only single-county places are returned.
+ */
+async function fetchNyPlaceCounty(): Promise<Map<string, string>> {
+  mkdirSync(CACHE, { recursive: true });
+  const file = join(CACHE, 'ny_place_county.txt');
+  if (!existsSync(file)) {
+    const res = await fetch(NY_PLACE_COUNTY_URL, { headers: { 'User-Agent': 'my-next-house/0.1' } });
+    if (!res.ok) throw new Error(`NY place-county ${res.status}`);
+    writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  }
+
+  // STATE|STATEFP|COUNTYFP|COUNTYNAME|PLACEFP|... -- GEOID is STATEFP+PLACEFP.
+  const counties = new Map<string, Set<string>>();
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/).slice(1)) {
+    const c = line.split('|');
+    if (c.length < 5) continue;
+    const geoid = c[1]! + c[4]!;
+    let set = counties.get(geoid);
+    if (!set) counties.set(geoid, (set = new Set()));
+    set.add(c[3]!);
+  }
+
+  const byGeoid = new Map<string, string>();
+  for (const [geoid, set] of counties) if (set.size === 1) byGeoid.set(geoid, [...set][0]!);
+  return byGeoid;
 }
 
 const CURATED_NUMERIC = [
@@ -327,6 +364,7 @@ async function main() {
   }
 
   const zhvi = await fetchZhvi();
+  const nyCounty = await fetchNyPlaceCounty();
 
   // Names that repeat within a state cannot be matched on name alone.
   const nameCounts = new Map<string, number>();
@@ -396,8 +434,9 @@ async function main() {
       geoid: row.geoid,
       town: row.town,
       state: row.state,
-      // NJ carries county in the Census NAME; NY does not, so ZHVI fills it in.
-      county: row.county ?? zhvi.countyByName.get(`${row.town}|${row.state}`) ?? null,
+      // NJ carries county in the Census NAME; NY does not, so a GEOID-keyed
+      // Census place-to-county file fills it in.
+      county: row.county ?? nyCounty.get(row.geoid) ?? null,
       lat: point?.lat ?? null,
       lon: point?.lon ?? null,
       values,
@@ -410,6 +449,8 @@ async function main() {
 
   const njCount = towns.filter((t) => t.state === 'NJ').length;
   console.log(`towns:     ${towns.length} (NJ ${njCount} / NY ${towns.length - njCount})`);
+  console.log(`county:    ${pctOf(towns.filter((t) => t.county !== null).length, towns.length)} resolved ` +
+    `(NY straddlers left null)`);
   console.log(`curated:   ${seedByGeoid.size}/${curated.length} seed rows resolved to a Census town`);
   console.log(`centroids: ${pctOf(towns.filter((t) => t.lat !== null).length, towns.length)} of towns mapped`);
   console.log(`zhvi:      ${pctOf(zhviHits, towns.length)} matched a home value (as of ${zhvi.asOf})`);
