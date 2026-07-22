@@ -15,6 +15,12 @@ interface FactorBase {
   label: string;
   /** Table-header form. Falls back to `label`. Kept short to avoid a wide table. */
   short?: string;
+  /**
+   * One sentence on what the factor measures and why it is in the ranking,
+   * shown in the Glossary. Describes the factor, not the scoring, so it cannot
+   * drift from `composite()` the way a mechanics claim could.
+   */
+  description?: string;
   source: string;
   /**
    * ISO date (YYYY-MM-DD) the source was last checked against `towns.csv`
