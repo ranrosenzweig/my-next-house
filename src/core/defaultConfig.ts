@@ -61,7 +61,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     effective_tax_rate: {
       mode: 'lower_better', weight: 1.5,
       label: 'Property tax rate', short: 'Tax',
-      source: 'NJ Div. of Taxation 2024 — effective rate; NY not covered',
+      source: 'NJ Div. of Taxation 2024 — effective rate, validated exact; NY not covered',
     },
     amenity_count: {
       mode: 'higher_better', weight: 1,

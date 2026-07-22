@@ -34,6 +34,42 @@ describe('fetchPropertyTaxRates', () => {
     expect(byGeoid.get('m')).toBe(2.203);
   });
 
+  it('tells a *-City town apart from the like-named township', () => {
+    // The table writes "EGG HARBOR CITY" and "EGG HARBOR TWP"; only the type
+    // suffix distinguishes the city (effective 1.458) from the township (3.488).
+    // Stripping the type blindly collapsed both and dropped the pair.
+    const { byGeoid } = fetchPropertyTaxRates([
+      njn('c', 'Egg Harbor City', 'Atlantic County'),
+      njn('t', 'Egg Harbor', 'Atlantic County'),
+    ]);
+    expect(byGeoid.get('c')).toBe(1.458);
+    expect(byGeoid.get('t')).toBe(3.488);
+  });
+
+  it('joins across the table\'s spelling and abbreviations', () => {
+    // "CHERRY HILL TWNSHP" -> Cherry Hill, "FAIRLAWN BORO" -> Fair Lawn: the
+    // type abbreviation, missing space, and hyphenation all have to normalise.
+    const { byGeoid } = fetchPropertyTaxRates([
+      njn('ch', 'Cherry Hill', 'Camden County'),
+      njn('fl', 'Fair Lawn', 'Bergen County'),
+      njn('wr', 'Wood-Ridge', 'Bergen County'),
+    ]);
+    expect(byGeoid.get('ch')).toBe(2.566);
+    expect(byGeoid.get('fl')).toBe(1.017);
+    expect(byGeoid.get('wr')).toBe(2.057);
+  });
+
+  it('drops a borough and township of the same name in one county', () => {
+    // Monmouth holds both a Shrewsbury borough and township at different rates;
+    // Census cleans both to "Shrewsbury", so neither can be assigned safely.
+    const { byGeoid } = fetchPropertyTaxRates([
+      njn('s1', 'Shrewsbury', 'Monmouth County'),
+      njn('s2', 'Shrewsbury', 'Monmouth County'),
+    ]);
+    expect(byGeoid.has('s1')).toBe(false);
+    expect(byGeoid.has('s2')).toBe(false);
+  });
+
   it('leaves New York towns null — the source is NJ only', () => {
     const { byGeoid } = fetchPropertyTaxRates([
       { geoid: 'ny', town: 'Tarrytown', county: 'Westchester County', state: 'NY' },
