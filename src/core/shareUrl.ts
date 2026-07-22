@@ -3,7 +3,7 @@
  *
  * Only the scoring config travels -- search limits, factor weights, cutoffs,
  * targets, commute modes, and the town/county exclusions. The `ui` slice (page,
- * sort, map limit, panel state) is how *you* are browsing, not the search
+ * sort, rows shown, panel state) is how *you* are browsing, not the search
  * itself, so it stays local; leaving it out also keeps the link short and stops
  * a slider drag from rewriting it.
  *

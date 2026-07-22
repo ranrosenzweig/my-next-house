@@ -9,6 +9,7 @@ interface Props {
   towns: Town[];
   onTarget: (key: string, target: number) => void;
   onSearch: (patch: Partial<AppConfig['search']>) => void;
+  onUi: (patch: Partial<AppConfig['ui']>) => void;
   onReset: () => void;
 }
 
@@ -139,7 +140,7 @@ function ThousandsInput({
   );
 }
 
-export function Settings({ config, towns, onTarget, onSearch, onReset }: Props) {
+export function Settings({ config, towns, onTarget, onSearch, onUi, onReset }: Props) {
   const targetFactors = Object.entries(config.factors).filter(([, s]) => s.mode === 'target');
 
   // Counties present in the data, keyed by state so NJ Essex and NY Essex stay
@@ -295,6 +296,26 @@ export function Settings({ config, towns, onTarget, onSearch, onReset }: Props) 
           selected={config.search.excludedGeoids}
           onChange={(excludedGeoids) => onSearch({ excludedGeoids })}
         />
+      </fieldset>
+
+      <hr className="divider" />
+
+      <fieldset className="settings-grid">
+        <legend>Display</legend>
+        <div className="field-row">
+          <label htmlFor="hoverSync">
+            <strong>Preview on map while hovering</strong>
+          </label>
+          <span className="hint">
+            Hovering a results row opens that town's marker on the map.
+          </span>
+          <input
+            id="hoverSync"
+            type="checkbox"
+            checked={config.ui.hoverSyncMap}
+            onChange={(e) => onUi({ hoverSyncMap: e.target.checked })}
+          />
+        </div>
       </fieldset>
 
       <hr className="divider" />

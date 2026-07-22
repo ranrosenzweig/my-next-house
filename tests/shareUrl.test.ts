@@ -42,7 +42,7 @@ describe('share URL round trip', () => {
   it('does not carry the ui slice -- browsing is local, not shared', () => {
     const browsing = {
       ...DEFAULT_CONFIG,
-      ui: { ...DEFAULT_CONFIG.ui, page: 4, sortKey: 'median_home_price', mapLimit: 100 },
+      ui: { ...DEFAULT_CONFIG.ui, page: 4, sortKey: 'median_home_price', rowsPerPage: 100 },
     };
     // Only ui changed, so there is nothing to share.
     expect(encodeConfig(browsing)).toBe('');

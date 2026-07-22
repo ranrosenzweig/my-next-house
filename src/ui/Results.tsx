@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 
 import { formatFactor } from '../core/defaultConfig';
 import { explainScore, FACTOR_FILTER, type Exclusions } from '../core/score';
@@ -6,7 +6,7 @@ import type { AppConfig, CommuteMode, Measure, ScoredTown } from '../core/types'
 import { FactorWeights } from './FactorWeights';
 import { TownMap } from './TownMap';
 
-const PAGE_SIZES = [10, 50, 100] as const;
+const PAGE_SIZES = [10, 25, 50, 100] as const;
 
 /** Which setting each exclusion is attributed to, in the words the UI uses. */
 const FILTER_LABEL: Record<string, string> = {
@@ -74,6 +74,18 @@ export function Results({
       return next;
     });
 
+  // The town last clicked on the map, highlighted in the table. Transient, like
+  // the expansion above: it is a pointer into the current view, not a saved
+  // preference, so a filter change that drops the town simply un-highlights it.
+  const [selectedGeoid, setSelectedGeoid] = useState<string | null>(null);
+  const selectedRowRef = useRef<HTMLTableRowElement | null>(null);
+
+  // Set by TownMap; called on row hover to preview that town on the map. A ref,
+  // not state, so hovering rows never re-renders the table. Off when the display
+  // setting is disabled.
+  const hoverMap = useRef<(geoid: string | null) => void>(() => {});
+  const hoverSyncMap = config.ui.hoverSyncMap;
+
   /**
    * Rank is fixed to the score order, not the current sort. Sorting by price
    * and seeing 1, 2, 3 would say nothing; seeing "#47" against a cheap town
@@ -132,6 +144,30 @@ export function Results({
         : { sortKey: key, sortDesc: true },
     );
 
+  // Clicking a pin highlights its row, paging to it if it sits on another page.
+  // The town is always in `sorted` -- the map plots that same filtered set.
+  const selectFromMap = (geoid: string) => {
+    setSelectedGeoid(geoid);
+    const idx = sorted.findIndex((t) => t.geoid === geoid);
+    if (idx < 0) return;
+    const targetPage = Math.floor(idx / rowsPerPage) + 1;
+    if (targetPage !== currentPage) setPage(targetPage);
+  };
+
+  // Bring the highlighted row into view once it is on the shown page. Keyed on
+  // the page too, so a page jump scrolls after the row has actually rendered.
+  useEffect(() => {
+    selectedRowRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [selectedGeoid, currentPage]);
+
+  // The highlight is a momentary "here it is", not a persistent selection: clear
+  // it 3s after the click so the table returns to its resting state on its own.
+  useEffect(() => {
+    if (!selectedGeoid) return;
+    const timer = setTimeout(() => setSelectedGeoid(null), 3000);
+    return () => clearTimeout(timer);
+  }, [selectedGeoid]);
+
   return (
     <>
       <FactorWeights
@@ -143,15 +179,10 @@ export function Results({
         onCommuteModes={onCommuteModes}
       />
 
+      {/* The filters sit above the map because they govern it too: the map plots
+          the same filtered, sorted set the table lists, so a search or a
+          coverage toggle re-plots the pins as well as the rows below. */}
       <div className="panel map-panel">
-        <TownMap
-          towns={filtered}
-          limit={config.ui.mapLimit}
-          onLimit={(mapLimit) => onUi({ mapLimit })}
-        />
-      </div>
-
-      <div className="panel">
         <div className="controls">
           <input
             type="search"
@@ -170,11 +201,11 @@ export function Results({
           </label>
           <div className="spacer" />
           <label className="page-size">
-            Rows
+            Show
             <select
               value={rowsPerPage}
               onChange={(e) => onUi({ rowsPerPage: Number(e.target.value) })}
-              aria-label="Results per page"
+              aria-label="How many towns to show on the map and per table page"
             >
               {PAGE_SIZES.map((n) => (
                 <option key={n} value={n}>
@@ -188,6 +219,9 @@ export function Results({
           </div>
         </div>
 
+        {/* The exclusion and coverage callouts sit with the filters that cause
+            them, above the map, so what shaped this set is stated before the
+            set is shown. */}
         {exclusions && exclusions.total > 0 && (
           <FilterNote
             exclusions={exclusions}
@@ -212,6 +246,15 @@ export function Results({
           </p>
         )}
 
+        <TownMap
+          towns={sorted}
+          limit={rowsPerPage}
+          onSelect={selectFromMap}
+          hoverRef={hoverMap}
+        />
+      </div>
+
+      <div className="panel">
         {towns.length > 0 && (
           // One template literal: adjacent JSX expressions get split by comment
           // markers in the server renderer, fragmenting the sentence.
@@ -276,9 +319,18 @@ export function Results({
               <tbody>
                 {shown.map((t) => {
                   const open = expanded.has(t.geoid);
+                  const selected = t.geoid === selectedGeoid;
                   return (
                     <Fragment key={t.geoid}>
-                      <tr className={t.ranked ? undefined : 'unranked'}>
+                      <tr
+                        ref={selected ? selectedRowRef : undefined}
+                        className={
+                          `${t.ranked ? '' : 'unranked'}${selected ? ' selected' : ''}`.trim() ||
+                          undefined
+                        }
+                        onMouseEnter={hoverSyncMap ? () => hoverMap.current(t.geoid) : undefined}
+                        onMouseLeave={hoverSyncMap ? () => hoverMap.current(null) : undefined}
+                      >
                         <td className="rank-col">{rankByGeoid.get(t.geoid) ?? '—'}</td>
                         <td className="town-cell">
                           {/* The town name toggles its score breakdown; a

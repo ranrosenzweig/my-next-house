@@ -173,9 +173,9 @@ describeWithData('Results', () => {
     expect(html).toContain('Essex');
   });
 
-  it('offers 10, 50, and 100 rows per page', () => {
-    expect(html).toContain('aria-label="Results per page"');
-    for (const n of [10, 50, 100]) expect(html).toContain(`value="${n}"`);
+  it('offers 10, 25, 50, and 100 for how many to show', () => {
+    expect(html).toContain('aria-label="How many towns to show on the map and per table page"');
+    for (const n of [10, 25, 50, 100]) expect(html).toContain(`value="${n}"`);
   });
 
   it('reports the visible range against the total', () => {
@@ -490,7 +490,8 @@ describeWithData('FactorWeights', () => {
 describeWithData('TownMap legend', () => {
   // Effects never run under renderToString, so no Leaflet map is built here --
   // but the legend is plain markup and renders, which is what regressed.
-  const html = renderToString(<TownMap towns={ranked} limit={0} onLimit={noop} />);
+  // A limit past the town count plots them all, so the count reads "N of M".
+  const html = renderToString(<TownMap towns={ranked} limit={9999} />);
 
   it('brackets the colour ramp with its endpoints, in order', () => {
     const label = html.indexOf('legend-label');
@@ -510,28 +511,22 @@ describeWithData('TownMap legend', () => {
   });
 
   it('says how many towns are actually plotted', () => {
-    // limit=0 plots all, so the count reads "N of M mapped", not a "best of".
+    // All plotted, so the count reads "N of M mapped", not a "Top N of M".
     expect(html).toMatch(/\d+ of \d+ mapped/);
   });
 
-  it('offers the map-limit choices', () => {
-    expect(html).toContain('aria-label="How many towns to map"');
-    for (const n of ['25', '50', '100']) expect(html).toContain(`value="${n}"`);
-    expect(html).toContain('>All</option>');
-  });
-
-  it('says "N best of M" when the map is limited below what it could plot', () => {
-    const limited = renderToString(<TownMap towns={ranked} limit={50} onLimit={noop} />);
+  it('says "Top N of M" when the map is limited below what it could plot', () => {
+    const limited = renderToString(<TownMap towns={ranked} limit={50} />);
     const scored = ranked.filter((t) => t.lat !== null && t.score !== null).length;
     // Only meaningful if there are more scored towns than the cap.
     expect(scored).toBeGreaterThan(50);
-    expect(limited).toContain(`50 best of ${scored.toLocaleString()} mapped — the rest are in the table`);
+    expect(limited).toContain(`Top 50 of ${scored.toLocaleString()} mapped — the rest are in the table`);
   });
 });
 
 describe('Settings', () => {
   const html = renderToString(
-    <Settings config={DEFAULT_CONFIG} towns={allTowns} onTarget={noop} onSearch={noop} onReset={noop} />,
+    <Settings config={DEFAULT_CONFIG} towns={allTowns} onTarget={noop} onSearch={noop} onUi={noop} onReset={noop} />,
   );
 
   it('exposes the home-price target, since it drives the target-mode ranking', () => {

@@ -140,6 +140,7 @@ export function App() {
           towns={data.towns}
           onTarget={setTarget}
           onSearch={setSearch}
+          onUi={setUi}
           onReset={reset}
         />
       )}
