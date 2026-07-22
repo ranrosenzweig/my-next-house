@@ -7,19 +7,20 @@ const njn = (geoid: string, town: string, county: string): Row => ({ geoid, town
 
 describe('fetchPropertyTaxRates', () => {
   it('uses the EFFECTIVE rate, not the general rate', () => {
-    // Jersey City 2024: general 1.766, effective 1.109. Livingston: general
-    // 6.197, effective 3.309 — the general rate is an assessment-ratio artifact.
+    // Kearny 2024: general 10.705, effective 2.041 — the general rate is an
+    // assessment-ratio artifact (Kearny assesses at a low fraction of market),
+    // so only the effective rate compares across towns.
     const { byGeoid } = fetchPropertyTaxRates([
-      njn('a', 'Jersey City', 'Hudson County'),
+      njn('a', 'Kearny', 'Hudson County'),
       njn('b', 'Livingston', 'Essex County'),
     ]);
-    expect(byGeoid.get('a')).toBe(1.109);
-    expect(byGeoid.get('b')).toBe(3.309);
+    expect(byGeoid.get('a')).toBe(2.041);
+    expect(byGeoid.get('b')).toBe(2.035);
   });
 
   it('matches municipalities whose name ends in a type word', () => {
     // "Jersey City" must not be over-stripped to "Jersey" on the join.
-    expect(fetchPropertyTaxRates([njn('a', 'Jersey City', 'Hudson County')]).byGeoid.get('a')).toBe(1.109);
+    expect(fetchPropertyTaxRates([njn('a', 'Jersey City', 'Hudson County')]).byGeoid.get('a')).toBe(1.919);
   });
 
   it('drops a name+county collision to null rather than guessing', () => {
@@ -31,19 +32,19 @@ describe('fetchPropertyTaxRates', () => {
     ]);
     expect(byGeoid.has('w')).toBe(false);
     expect(ambiguousDropped).toBeGreaterThanOrEqual(1);
-    expect(byGeoid.get('m')).toBe(2.203);
+    expect(byGeoid.get('m')).toBe(2.343);
   });
 
   it('tells a *-City town apart from the like-named township', () => {
     // The table writes "EGG HARBOR CITY" and "EGG HARBOR TWP"; only the type
-    // suffix distinguishes the city (effective 1.458) from the township (3.488).
+    // suffix distinguishes the city (effective 3.488) from the township (2.388).
     // Stripping the type blindly collapsed both and dropped the pair.
     const { byGeoid } = fetchPropertyTaxRates([
       njn('c', 'Egg Harbor City', 'Atlantic County'),
       njn('t', 'Egg Harbor', 'Atlantic County'),
     ]);
-    expect(byGeoid.get('c')).toBe(1.458);
-    expect(byGeoid.get('t')).toBe(3.488);
+    expect(byGeoid.get('c')).toBe(3.488);
+    expect(byGeoid.get('t')).toBe(2.388);
   });
 
   it('joins across the table\'s spelling and abbreviations', () => {
@@ -54,9 +55,9 @@ describe('fetchPropertyTaxRates', () => {
       njn('fl', 'Fair Lawn', 'Bergen County'),
       njn('wr', 'Wood-Ridge', 'Bergen County'),
     ]);
-    expect(byGeoid.get('ch')).toBe(2.566);
-    expect(byGeoid.get('fl')).toBe(1.017);
-    expect(byGeoid.get('wr')).toBe(2.057);
+    expect(byGeoid.get('ch')).toBe(2.663);
+    expect(byGeoid.get('fl')).toBe(2.259);
+    expect(byGeoid.get('wr')).toBe(2.077);
   });
 
   it('drops a borough and township of the same name in one county', () => {

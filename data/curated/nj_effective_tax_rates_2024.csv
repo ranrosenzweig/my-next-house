@@ -2,547 +2,571 @@
 # Source: NJ Division of Taxation, 2024 General Tax Rates table (annual PDF):
 #   https://www.nj.gov/treasury/taxation/pdf/lpt/gtr/2024taxrates.pdf
 # Effective rate normalises to true market value; the general rate does not and
-# is NOT used. Refresh yearly: download the PDF, run
-#   pdftotext -layout 2024taxrates.pdf - | (parse county/name/effective)
+# is NOT used. Refresh yearly: download the PDF, then extract with
+#   pdftotext -table 2024taxrates.pdf -   (NOT -layout: it drops each page's
+#   first row and shifts every rate onto the town above -- a silent off-by-one).
 # Municipalities the state left blank are omitted (scored null, never zero).
 county,district,effective_rate
-Atlantic County,ATLANTIC CITY CITY,2.548
-Atlantic County,BRIGANTINE CITY,2.358
-Atlantic County,BUENA BORO,1.179
-Atlantic County,BUENA VISTA TWP,2.941
-Atlantic County,CORBIN CITY CITY,2.355
-Atlantic County,EGG HARBOR CITY,1.458
-Atlantic County,EGG HARBOR TWP,3.488
-Atlantic County,ESTELL MANOR CITY,2.388
-Atlantic County,FOLSOM BORO,2.007
-Atlantic County,GALLOWAY TWP,1.716
-Atlantic County,HAMILTON TWP,2.260
-Atlantic County,HAMMONTON TOWN,2.362
-Atlantic County,LINWOOD CITY,2.221
-Atlantic County,LONGPORT BORO,2.938
-Atlantic County,MARGATE CITY CITY,0.746
-Atlantic County,MULLICA TWP,0.992
-Atlantic County,NORTHFIELD CITY,2.503
-Atlantic County,PLEASANTVILLE CITY,2.893
-Atlantic County,PORT REPUBLIC CITY,3.539
-Atlantic County,SOMERS POINT CITY,2.162
-Atlantic County,VENTNOR CITY,2.419
-Atlantic County,WEYMOUTH TWP,1.808
-Bergen County,ALPINE BORO,2.077
-Bergen County,BERGENFIELD BORO,0.788
-Bergen County,BOGOTA BORO,2.343
-Bergen County,CARLSTADT BORO,2.442
-Bergen County,CLIFFSIDE PARK BORO,1.636
-Bergen County,CLOSTER BORO,1.966
-Bergen County,CRESSKILL BORO,2.060
-Bergen County,DEMAREST BORO,2.077
-Bergen County,DUMONT BORO,2.120
-Bergen County,ELMWOOD PARK BORO,2.540
-Bergen County,E RUTHERFORD BORO,2.272
-Bergen County,EDGEWATER BORO,1.577
-Bergen County,EMERSON BORO,1.512
-Bergen County,ENGLEWOOD CITY,2.484
-Bergen County,ENGLEWOOD CLIFFS BORO,2.171
-Bergen County,FAIRLAWN BORO,1.017
-Bergen County,FAIRVIEW BORO,2.259
-Bergen County,FORT LEE BORO,2.107
-Bergen County,FRANKLIN LAKES BORO,1.891
-Bergen County,GARFIELD CITY,1.468
-Bergen County,GLEN ROCK BORO,2.025
-Bergen County,HACKENSACK CITY,2.539
-Bergen County,HARRINGTON PARK BORO,2.678
-Bergen County,HASBROUCK HGHTS BORO,2.310
-Bergen County,HAWORTH BORO,2.540
-Bergen County,HILLSDALE BORO,2.290
-Bergen County,HOHOKUS BORO,2.404
-Bergen County,LEONIA BORO,1.789
-Bergen County,LITTLE FERRY BORO,2.157
-Bergen County,LODI BORO,2.419
-Bergen County,LYNDHURST TWP,2.019
-Bergen County,MAHWAH TWP,2.076
-Bergen County,MAYWOOD BORO,1.544
-Bergen County,MIDLAND PARK BORO,2.133
-Bergen County,MONTVALE BORO,2.464
-Bergen County,MOONACHIE BORO,2.036
-Bergen County,NEW MILFORD BORO,1.777
-Bergen County,NORTH ARLINGTON BORO,2.482
-Bergen County,NORTHVALE BORO,2.219
-Bergen County,NORWOOD BORO,2.470
-Bergen County,OAKLAND BORO,2.244
-Bergen County,OLD TAPPAN BORO,2.254
-Bergen County,PALISADES PARK BORO,2.540
-Bergen County,PARAMUS BORO,1.395
-Bergen County,PARK RIDGE BORO,1.481
-Bergen County,RAMSEY BORO,2.262
-Bergen County,RIDGEFIELD BORO,2.254
-Bergen County,RIDGEFIELD PARK VILLAGE,1.667
-Bergen County,RIDGEWOOD VILLAGE,2.744
-Bergen County,RIVEREDGE BORO,2.024
-Bergen County,RIVERVALE TWP,2.558
-Bergen County,ROCHELLE PARK TWP,2.342
-Bergen County,ROCKLEIGH BORO,2.208
-Bergen County,RUTHERFORD BORO,0.805
-Bergen County,SADDLE BROOK TWP,2.311
-Bergen County,SADDLE RIVER BORO,2.255
-Bergen County,SO HACKENSACK TWP,1.051
-Bergen County,TEANECK TWP,1.916
-Bergen County,TENAFLY BORO,2.250
-Bergen County,TETERBORO BORO,2.154
-Bergen County,UPPER SADDLE RIV BORO,0.870
-Bergen County,WALDWICK BORO,1.788
-Bergen County,WALLINGTON BORO,2.261
-Bergen County,WASHINGTON TWP,2.178
-Bergen County,WESTWOOD BORO,2.033
-Bergen County,WOODCLIFF LAKE BORO,2.188
-Bergen County,WOOD RIDGE BORO,2.057
-Bergen County,WYCKOFF TWP,2.077
-Burlington County,BEVERLY CITY,1.679
-Burlington County,BORDENTOWN CITY,3.501
-Burlington County,BORDENTOWN TWP,2.687
-Burlington County,BURLINGTON CITY,2.148
-Burlington County,BURLINGTON TWP,3.280
-Burlington County,CHESTERFIELD TWP,2.067
-Burlington County,CINNAMINSON TWP,2.458
-Burlington County,DELANCO TWP,2.347
-Burlington County,DELRAN TWP,2.361
-Burlington County,EASTAMPTON TWP,2.552
-Burlington County,EDGEWATER PARK TWP,2.172
-Burlington County,EVESHAM TWP,2.724
-Burlington County,FIELDSBORO BORO,2.366
-Burlington County,FLORENCE TWP,2.172
-Burlington County,HAINESPORT TWP,2.146
-Burlington County,LUMBERTON TWP,1.869
-Burlington County,MANSFIELD TWP,2.000
-Burlington County,MAPLE SHADE TWP,2.307
-Burlington County,MEDFORD TWP,2.578
-Burlington County,MEDFORD LAKES BORO,2.394
-Burlington County,MOORESTOWN TWP,2.535
-Burlington County,MT HOLLY TWP,1.920
-Burlington County,MT LAUREL TWP,2.361
-Burlington County,NEW HANOVER TWP,2.146
-Burlington County,NO HANOVER TWP,1.553
-Burlington County,PALMYRA BORO,1.889
-Burlington County,PEMBERTON BORO,2.883
-Burlington County,PEMBERTON TWP,2.012
-Burlington County,RIVERSIDE TWP,2.220
-Burlington County,RIVERTON BORO,2.821
-Burlington County,SHAMONG TWP,2.682
-Burlington County,SOUTHAMPTON TWP,2.194
-Burlington County,SPRINGFIELD TWP,2.006
-Burlington County,TABERNACLE TWP,2.167
-Burlington County,WASHINGTON TWP,2.258
-Burlington County,WESTAMPTON TWP,1.404
-Burlington County,WILLINGBORO TWP,2.210
-Burlington County,WOODLAND TWP,2.977
-Burlington County,WRIGHTSTOWN BORO,2.350
-Camden County,AUDUBON PARK BORO,2.927
-Camden County,BARRINGTON BORO,6.859
-Camden County,BELLMAWR BORO,3.171
-Camden County,BERLIN BORO,3.020
-Camden County,BERLIN TWP,2.723
-Camden County,BROOKLAWN BORO,2.815
-Camden County,CAMDEN CITY,3.155
-Camden County,CHERRY HILL TWNSHP,2.566
-Camden County,CHESILHURST BORO,2.663
-Camden County,CLEMENTON BORO,3.164
-Camden County,COLLINGSWOOD BORO,3.378
-Camden County,GIBBSBORO BORO,2.763
-Camden County,GLOUCESTER CITY,3.513
-Camden County,GLOUCESTER TWP,3.566
-Camden County,HADDON TWP,2.872
-Camden County,HADDONFIELD BORO,2.719
-Camden County,HADDON HEIGHTS BORO,2.636
-Camden County,HI NELLA BORO,3.051
-Camden County,LAUREL SPRINGS BORO,4.518
-Camden County,LAWNSIDE BORO,4.159
-Camden County,LINDENWOLD BORO,3.518
-Camden County,MAGNOLIA BORO,3.602
-Camden County,MERCHANTVILLE BORO,3.243
-Camden County,MOUNT EPHRAIM BORO,3.772
-Camden County,OAKLYN BORO,3.565
-Camden County,PENNSAUKEN TWP,3.550
-Camden County,PINE HILL BORO,2.890
-Camden County,RUNNEMEDE BORO,3.402
-Camden County,SOMERDALE BORO,3.061
-Camden County,STRATFORD BORO,3.036
-Camden County,TAVISTOCK BORO,3.291
-Camden County,VOORHEES TWP,1.427
-Camden County,WATERFORD TWP,3.063
-Camden County,WINSLOW TWP,2.903
-Camden County,WOODLYNNE BORO,2.492
-Cape May County,CAPE MAY CITY,0.376
-Cape May County,CAPE MAY POINT BORO,0.655
-Cape May County,DENNIS TWP,0.449
-Cape May County,LOWER TWP,1.427
-Cape May County,MIDDLE TWP,1.132
-Cape May County,NORTH WILDWOOD CITY,1.492
-Cape May County,OCEAN CITY CITY,0.952
-Cape May County,SEA ISLE CITY CITY,0.665
-Cape May County,STONE HARBOR BORO,0.480
-Cape May County,UPPER TWP,0.440
-Cape May County,WEST CAPE MAY BORO,1.481
-Cape May County,WEST WILDWOOD BORO,0.748
-Cape May County,WILDWOOD CITY,1.083
-Cape May County,WILDWOOD CREST BORO,1.770
-Cape May County,WOODBINE BORO,0.947
-Cumberland County,COMMERCIAL TWP,3.617
-Cumberland County,DEERFIELD TWP,2.401
-Cumberland County,DOWNE TWP,2.687
-Cumberland County,FAIRFIELD TWP,2.398
-Cumberland County,GREENWICH TWP,2.377
-Cumberland County,HOPEWELL TWP,2.917
-Cumberland County,LAWRENCE TWP,2.569
-Cumberland County,MAURICE RIVER TWP,2.579
-Cumberland County,SHILOH BORO,2.559
-Cumberland County,STOW CREEK TWP,2.702
-Cumberland County,UPPER DEERFIELD TWP,2.528
-Cumberland County,VINELAND CITY,2.551
-Essex County,BLOOMFIELD TWP,2.962
-Essex County,CALDWELL BORO TWP,2.603
-Essex County,CEDAR GROVE TWP,2.333
-Essex County,EAST ORANGE CITY,2.030
-Essex County,ESSEX FELLS TWP,2.888
-Essex County,FAIRFIELD TWP,2.021
-Essex County,GLEN RIDGE TWP,1.663
-Essex County,IRVINGTON TWP,2.393
-Essex County,LIVINGSTON TWP,3.309
-Essex County,MAPLEWOOD TWP,2.035
-Essex County,MILLBURN TWP,2.686
-Essex County,MONTCLAIR TWP,1.652
-Essex County,NEWARK CITY,2.268
-Essex County,NORTH CALDWELL TWP,2.060
-Essex County,NUTLEY TWP,1.843
-Essex County,ORANGE CITY TWP,2.537
-Essex County,ROSELAND BORO,3.892
-Essex County,SOUTH ORANGE VILLAGE TWP,1.942
-Essex County,VERONA TWP,2.595
-Essex County,WEST CALDWELL TWP,2.344
-Essex County,WEST ORANGE TWP,2.169
-Gloucester County,DEPTFORD TWP,2.609
-Gloucester County,EAST GREENWICH TWP,2.495
-Gloucester County,ELK TWP,2.362
-Gloucester County,FRANKLIN TWP,2.561
-Gloucester County,GLASSBORO BORO,2.450
-Gloucester County,GREENWICH TWP,2.588
-Gloucester County,HARRISON TWP,2.552
-Gloucester County,LOGAN TWP,2.324
-Gloucester County,MANTUA TWP,1.401
-Gloucester County,MONROE TWP,2.373
-Gloucester County,NATIONAL PARK BORO,2.622
-Gloucester County,NEWFIELD BORO,3.474
-Gloucester County,PAULSBORO BORO,2.650
-Gloucester County,PITMAN BORO,3.468
-Gloucester County,SO HARRISON TWP,3.075
-Gloucester County,SWEDESBORO BORO,2.053
-Gloucester County,WASHINGTON TWP,2.931
-Gloucester County,WENONAH BORO,2.557
-Gloucester County,WEST DEPTFORD TWP,3.218
-Gloucester County,WESTVILLE BORO,2.394
-Gloucester County,WOODBURY CITY,3.486
-Gloucester County,WOODBURY HEIGHTS BORO,3.535
-Gloucester County,WOOLWICH TWP,3.457
-Hudson County,EAST NEWARK BORO,2.116
-Hudson County,GUTTENBERG TOWN,1.683
-Hudson County,HARRISON TOWN,2.400
-Hudson County,HOBOKEN CITY,1.864
-Hudson County,JERSEY CITY CITY,1.109
-Hudson County,KEARNY TOWN,1.919
-Hudson County,NORTH BERGEN TWP,2.041
-Hudson County,SECAUCUS TOWN,1.670
-Hudson County,UNION CITY CITY,2.027
-Hudson County,WEEHAWKEN TWP,1.997
-Hudson County,WEST NEW YORK TOWN,1.873
-Hunterdon County,BETHLEHEM TWP,2.251
-Hunterdon County,BLOOMSBURY BORO,2.338
-Hunterdon County,CALIFON BORO,2.605
-Hunterdon County,CLINTON TOWN,3.145
-Hunterdon County,CLINTON TWP,2.925
-Hunterdon County,DELAWARE TWP,2.542
-Hunterdon County,EAST AMWELL TWP,2.038
-Hunterdon County,FLEMINGTON BORO,1.882
-Hunterdon County,FRANKLIN TWP,3.024
-Hunterdon County,FRENCHTOWN BORO,2.638
-Hunterdon County,GLEN GARDNER BORO,2.791
-Hunterdon County,HAMPTON BORO,2.610
-Hunterdon County,HIGH BRIDGE BORO,3.402
-Hunterdon County,HOLLAND TWP,3.294
-Hunterdon County,KINGWOOD TWP,2.307
-Hunterdon County,LAMBERTVILLE CITY,2.003
-Hunterdon County,LEBANON BORO,1.921
-Hunterdon County,LEBANON TWP,2.305
-Hunterdon County,MILFORD BORO,2.254
-Hunterdon County,RARITAN TWP,3.108
-Hunterdon County,READINGTON TWP,2.174
-Hunterdon County,STOCKTON BORO,2.146
-Hunterdon County,TEWKSBURY TWP,2.063
-Hunterdon County,UNION TWP,2.004
-Hunterdon County,WEST AMWELL TWP,2.136
-Mercer County,EWING TWP,2.480
-Mercer County,HAMILTON TWP,2.773
-Mercer County,HIGHTSTOWN BORO,2.647
-Mercer County,HOPEWELL BORO,3.331
-Mercer County,HOPEWELL TWP,2.696
-Mercer County,LAWRENCE TWP,2.497
-Mercer County,PENNINGTON BORO,2.545
-Mercer County,TRENTON CITY,2.505
-Mercer County,ROBBINSVILLE TWP,3.728
-Mercer County,WEST WINDSOR TWP,2.454
-Mercer County,PRINCETON,2.232
-Middlesex County,CRANBURY TWP,2.153
-Middlesex County,DUNELLEN BORO,1.514
-Middlesex County,EAST BRUNSWICK TWP,2.537
-Middlesex County,EDISON TWP,2.400
-Middlesex County,HELMETTA BORO,2.086
-Middlesex County,HIGHLAND PARK BORO,2.189
-Middlesex County,JAMESBURG BORO,2.881
-Middlesex County,METUCHEN BORO,2.783
-Middlesex County,MIDDLESEX BORO,2.462
-Middlesex County,MILLTOWN BORO,2.288
-Middlesex County,MONROE TWP,2.503
-Middlesex County,NEW BRUNSWICK CITY,1.617
-Middlesex County,NORTH BRUNSWICK TWP,2.141
-Middlesex County,OLD BRIDGE TWP,2.544
-Middlesex County,PERTH AMBOY CITY,1.849
-Middlesex County,PISCATAWAY TWP,2.327
-Middlesex County,PLAINSBORO TWP,1.801
-Middlesex County,SAYREVILLE BORO,2.302
-Middlesex County,SOUTH AMBOY CITY,2.168
-Middlesex County,SOUTH BRUNSWICK TWP,2.210
-Middlesex County,SOUTH PLAINFIELD BORO,1.963
-Middlesex County,SOUTH RIVER BORO,2.038
-Middlesex County,SPOTSWOOD BORO,1.917
-Middlesex County,WOODBRIDGE TWP,2.439
-Monmouth County,ALLENHURST BORO,2.041
-Monmouth County,ALLENTOWN BORO,0.468
-Monmouth County,ASBURY PARK CITY,2.507
-Monmouth County,ATLANTIC HIGHLANDS BORO,1.691
-Monmouth County,AVON BY THE SEA BORO,1.634
-Monmouth County,BELMAR BORO,0.780
-Monmouth County,BRADLEY BEACH BORO,0.988
-Monmouth County,BRIELLE BORO,0.969
-Monmouth County,COLTS NECK TOWNSHIP,1.326
-Monmouth County,DEAL BORO,1.536
-Monmouth County,EATONTOWN BORO,0.475
-Monmouth County,ENGLISHTOWN BORO,1.663
-Monmouth County,FAIR HAVEN BORO,1.992
-Monmouth County,FARMINGDALE BORO,1.491
-Monmouth County,FREEHOLD BORO,1.908
-Monmouth County,FREEHOLD TWP,2.173
-Monmouth County,HAZLET TWP,1.715
-Monmouth County,HIGHLANDS BORO,2.037
-Monmouth County,HOLMDEL TWP,2.113
-Monmouth County,HOWELL TWP,1.718
-Monmouth County,INTERLAKEN BORO,1.739
-Monmouth County,KEANSBURG BORO,0.930
-Monmouth County,KEYPORT BORO,2.536
-Monmouth County,LITTLE SILVER BORO,2.176
-Monmouth County,LOCH ARBOUR VILLAGE,1.804
-Monmouth County,LONG BRANCH CITY,0.515
-Monmouth County,MANALAPAN TWP,1.486
-Monmouth County,MANASQUAN BORO,1.690
-Monmouth County,MARLBORO TWP,1.041
-Monmouth County,MATAWAN BORO,1.737
-Monmouth County,MIDDLETOWN TWP,2.389
-Monmouth County,MILLSTONE TWP,1.774
-Monmouth County,MONMOUTH BEACH BORO,1.666
-Monmouth County,NEPTUNE TWP,0.966
-Monmouth County,NEPTUNE CITY BORO,1.757
-Monmouth County,OCEAN TWP,1.939
-Monmouth County,OCEANPORT BORO,1.401
-Monmouth County,RED BANK BORO,1.533
-Monmouth County,ROOSEVELT BORO,1.802
-Monmouth County,RUMSON BORO,2.806
-Monmouth County,SEA BRIGHT BORO,1.184
-Monmouth County,SEA GIRT BORO,0.912
-Monmouth County,SHREWSBURY TWP,1.809
-Monmouth County,LAKE COMO BORO,2.002
-Monmouth County,SPRING LAKE BORO,1.180
-Monmouth County,SPRING LAKE HEIGHTS BOR,0.461
-Monmouth County,TINTON FALLS BORO,1.154
-Monmouth County,UNION BEACH BORO,1.492
-Monmouth County,UPPER FREEHOLD TWP,2.258
-Monmouth County,WALL TWP,2.015
-Monmouth County,WEST LONG BRANCH BORO,1.385
-Morris County,BOONTON TWP,2.423
-Morris County,BUTLER BORO,2.006
-Morris County,CHATHAM BORO,2.392
-Morris County,CHATHAM TWP,1.584
-Morris County,CHESTER BORO,1.512
-Morris County,CHESTER TWP,2.418
-Morris County,DENVILLE TWP,2.195
-Morris County,DOVER TOWN,2.037
-Morris County,EAST HANOVER TWP,2.393
-Morris County,FLORHAM PARK BORO,1.641
-Morris County,HANOVER TWP,1.343
-Morris County,HARDING TWP,1.494
-Morris County,JEFFERSON TWP,1.024
-Morris County,KINNELON BORO,2.511
-Morris County,LINCOLN PARK BORO,2.481
-Morris County,MADISON BORO,2.381
-Morris County,MENDHAM BORO,1.521
-Morris County,MENDHAM TWP,2.016
-Morris County,MINE HILL TWP,1.951
-Morris County,MONTVILLE TWP,2.037
-Morris County,MORRIS TWP,2.064
-Morris County,MORRIS PLAINS BORO,1.669
-Morris County,MORRISTOWN TOWN,1.928
-Morris County,MOUNTAIN LAKES BORO,1.735
-Morris County,MOUNT ARLINGTON BORO,2.279
-Morris County,MOUNT OLIVE TWP,2.002
-Morris County,NETCONG BORO,2.549
-Morris County,PARSIPPANY TR HLS TWP,3.061
-Morris County,LONG HILL TWP,2.551
-Morris County,PEQUANNOCK TWP,2.160
-Morris County,RANDOLPH TWP,1.880
-Morris County,RIVERDALE BORO,2.364
-Morris County,ROCKAWAY BORO,1.796
-Morris County,ROCKAWAY TWP,2.652
-Morris County,ROXBURY TWP,2.361
-Morris County,VICTORY GARDENS BORO,2.133
-Morris County,WASHINGTON TWP,2.203
-Morris County,WHARTON BORO,2.343
-Ocean County,BARNEGAT LIGHT BORO,1.952
-Ocean County,BAY HEAD BORO,0.617
-Ocean County,BEACH HAVEN BORO,0.681
-Ocean County,BEACHWOOD BORO,0.766
-Ocean County,BERKELEY TWP,1.792
-Ocean County,BRICK TWP,1.509
-Ocean County,TOMS RIVER TWP,1.654
-Ocean County,EAGLESWOOD TWP,1.503
-Ocean County,HARVEY CEDARS BORO,2.079
-Ocean County,ISLAND HEIGHTS BORO,0.714
-Ocean County,JACKSON TWP,1.553
-Ocean County,LACEY TWP,1.545
-Ocean County,LAKEHURST BORO,1.782
-Ocean County,LAKEWOOD TWP,2.222
-Ocean County,LAVALLETTE BORO,1.434
-Ocean County,LITTLE EGG HARBOR TWP,0.646
-Ocean County,LONG BEACH TWP,1.860
-Ocean County,MANCHESTER TWP,0.665
-Ocean County,MANTOLOKING BORO,1.593
-Ocean County,OCEAN TWP,0.546
-Ocean County,OCEAN GATE BORO,1.573
-Ocean County,PINE BEACH BORO,1.762
-Ocean County,PLUMSTED TWP,1.683
-Ocean County,POINT PLEASANT BORO,1.849
-Ocean County,PT PLEASANT BEACH BORO,1.501
-Ocean County,SEASIDE HEIGHTS BORO,1.133
-Ocean County,SEASIDE PARK BORO,1.722
-Ocean County,SHIP BOTTOM BORO,1.134
-Ocean County,SOUTH TOMS RIVER BORO,0.741
-Ocean County,STAFFORD TWP,2.182
-Ocean County,SURF CITY BORO,1.513
-Ocean County,TUCKERTON BORO,0.681
-Passaic County,CLIFTON CITY,2.854
-Passaic County,HALEDON BORO,2.274
-Passaic County,HAWTHORNE BORO,2.915
-Passaic County,LITTLE FALLS TWP,2.426
-Passaic County,NORTH HALEDON BORO,2.347
-Passaic County,PASSAIC CITY,2.134
-Passaic County,PATERSON CITY,2.230
-Passaic County,POMPTON LAKES BORO,2.591
-Passaic County,PROSPECT PARK BORO,2.708
-Passaic County,RINGWOOD BORO,3.137
-Passaic County,TOTOWA BORO,2.756
-Passaic County,WANAQUE BORO,1.659
-Passaic County,WAYNE TWP,2.751
-Passaic County,WEST MILFORD TWP,2.248
-Passaic County,WOODLAND PARK BORO,2.651
-Salem County,CARNEYS POINT TOWNSHIP,2.565
-Salem County,ELMER BORO,2.684
-Salem County,ELSINBORO TWP,3.179
-Salem County,LOWER ALLOWAY CREEK TWP,2.773
-Salem County,MANNINGTON TWP,1.148
-Salem County,OLDMANS TWP,3.125
-Salem County,PENNS GROVE BORO,2.323
-Salem County,PENNSVILLE TWP,3.975
-Salem County,PILESGROVE TWP,3.946
-Salem County,PITTSGROVE TWP,2.860
-Salem County,QUINTON TWP,2.895
-Salem County,SALEM CITY,2.679
-Salem County,UPPER PITTSGROVE TWP,5.304
-Salem County,WOODSTOWN BORO,2.561
-Somerset County,BERNARDS TWP,1.282
-Somerset County,BERNARDSVILLE BORO,1.806
-Somerset County,BOUND BROOK BORO,1.984
-Somerset County,BRANCHBURG TWP,2.330
-Somerset County,BRIDGEWATER TWP,1.832
-Somerset County,FAR HILLS BORO,1.916
-Somerset County,FRANKLIN TWP,1.346
-Somerset County,GREEN BROOK TWP,1.773
-Somerset County,HILLSBOROUGH TWP,2.242
-Somerset County,MANVILLE BORO,2.035
-Somerset County,MILLSTONE BORO,2.290
-Somerset County,MONTGOMERY TWP,1.769
-Somerset County,NORTH PLAINFIELD BORO,2.181
-Somerset County,PEAPACK GLADSTONE BORO,2.781
-Somerset County,RARITAN BORO,1.698
-Somerset County,ROCKY HILL BORO,2.120
-Somerset County,SOMERVILLE BORO,2.097
-Somerset County,SO BOUND BROOK BORO,2.744
-Somerset County,WARREN TWP,2.610
-Somerset County,WATCHUNG BORO,1.900
-Sussex County,ANDOVER TWP,2.621
-Sussex County,BRANCHVILLE BORO,2.936
-Sussex County,BYRAM TWP,2.095
-Sussex County,FRANKFORD TWP,2.755
-Sussex County,FRANKLIN BORO,2.187
-Sussex County,FREDON TWP,2.820
-Sussex County,GREEN TWP,2.447
-Sussex County,HAMBURG BORO,2.719
-Sussex County,HAMPTON TWP,3.380
-Sussex County,HARDYSTON TWP,2.267
-Sussex County,HOPATCONG BORO,2.119
-Sussex County,LAFAYETTE TWP,2.176
-Sussex County,MONTAGUE TWP,2.146
-Sussex County,NEWTON TOWN,2.277
-Sussex County,OGDENSBURG BORO,2.926
-Sussex County,SANDYSTON TWP,2.896
-Sussex County,SPARTA TWP,2.182
-Sussex County,STANHOPE BORO,2.538
-Sussex County,STILLWATER TWP,3.116
-Sussex County,SUSSEX BORO,2.371
-Sussex County,VERNON TWP,2.778
-Sussex County,WALPACK TWP,2.413
-Sussex County,WANTAGE TWP,0.467
-Union County,CLARK TWP,1.961
-Union County,CRANFORD TWP,1.972
-Union County,ELIZABETH CITY,2.126
-Union County,FANWOOD BORO,2.072
-Union County,GARWOOD BORO,2.389
-Union County,HILLSIDE TWP,2.255
-Union County,KENILWORTH BORO,2.530
-Union County,LINDEN CITY,2.069
-Union County,MOUNTAINSIDE BORO,2.201
-Union County,NEW PROVIDENCE BORO,1.600
-Union County,PLAINFIELD CITY,2.141
-Union County,RAHWAY CITY,2.589
-Union County,ROSELLE BORO,2.717
-Union County,ROSELLE PARK BORO,3.038
-Union County,SCOTCH PLAINS TWP,2.662
-Union County,SPRINGFIELD TWP,2.204
-Union County,SUMMIT CITY,2.207
-Union County,UNION TWP,1.554
-Union County,WESTFIELD TOWN,2.315
-Union County,WINFIELD TWP,1.920
-Warren County,ALPHA BORO,2.114
-Warren County,BELVIDERE TOWN,2.871
-Warren County,BLAIRSTOWN TWP,3.416
-Warren County,FRANKLIN TWP,2.271
-Warren County,FRELINGHUYSEN TWP,2.532
-Warren County,GREENWICH TWP,2.282
-Warren County,HACKETTSTOWN TOWN,2.585
-Warren County,HARDWICK TWP,2.881
-Warren County,HARMONY TWP,2.383
-Warren County,HOPE TWP,1.628
-Warren County,INDEPENDENCE TWP,2.310
-Warren County,KNOWLTON TWP,2.493
-Warren County,LIBERTY TWP,2.367
-Warren County,LOPATCONG TWP,2.341
-Warren County,MANSFIELD TWP,2.597
-Warren County,OXFORD TWP,2.578
-Warren County,PHILLIPSBURG TOWN,2.951
-Warren County,POHATCONG TWP,3.229
-Warren County,WASHINGTON BORO,3.283
-Warren County,WASHINGTON TWP,3.112
-Warren County,WHITE TWP,2.813
+Atlantic County,ABSECON CITY,2.548
+Atlantic County,ATLANTIC CITY CITY,2.358
+Atlantic County,BRIGANTINE CITY,1.179
+Atlantic County,BUENA BORO,2.941
+Atlantic County,BUENA VISTA TWP,2.355
+Atlantic County,CORBIN CITY CITY,1.458
+Atlantic County,EGG HARBOR CITY,3.488
+Atlantic County,EGG HARBOR TWP,2.388
+Atlantic County,ESTELL MANOR CITY,2.007
+Atlantic County,FOLSOM BORO,1.716
+Atlantic County,GALLOWAY TWP,2.260
+Atlantic County,HAMILTON TWP,2.362
+Atlantic County,HAMMONTON TOWN,2.221
+Atlantic County,LINWOOD CITY,2.938
+Atlantic County,LONGPORT BORO,0.746
+Atlantic County,MARGATE CITY CITY,0.992
+Atlantic County,MULLICA TWP,2.503
+Atlantic County,NORTHFIELD CITY,2.893
+Atlantic County,PLEASANTVILLE CITY,3.539
+Atlantic County,PORT REPUBLIC CITY,2.162
+Atlantic County,SOMERS POINT CITY,2.419
+Atlantic County,VENTNOR CITY,1.808
+Atlantic County,WEYMOUTH TWP,1.955
+Bergen County,ALLENDALE BORO,2.077
+Bergen County,ALPINE BORO,0.788
+Bergen County,BERGENFIELD BORO,2.343
+Bergen County,BOGOTA BORO,2.442
+Bergen County,CARLSTADT BORO,1.636
+Bergen County,CLIFFSIDE PARK BORO,1.966
+Bergen County,CLOSTER BORO,2.060
+Bergen County,CRESSKILL BORO,2.077
+Bergen County,DEMAREST BORO,2.120
+Bergen County,DUMONT BORO,2.540
+Bergen County,ELMWOOD PARK BORO,2.272
+Bergen County,E RUTHERFORD BORO,1.577
+Bergen County,EDGEWATER BORO,1.512
+Bergen County,EMERSON BORO,2.484
+Bergen County,ENGLEWOOD CITY,2.171
+Bergen County,ENGLEWOOD CLIFFS BORO,1.017
+Bergen County,FAIRLAWN BORO,2.259
+Bergen County,FAIRVIEW BORO,2.107
+Bergen County,FORT LEE BORO,1.891
+Bergen County,FRANKLIN LAKES BORO,1.468
+Bergen County,GARFIELD CITY,2.025
+Bergen County,GLEN ROCK BORO,2.539
+Bergen County,HACKENSACK CITY,2.678
+Bergen County,HARRINGTON PARK BORO,2.310
+Bergen County,HASBROUCK HGHTS BORO,2.540
+Bergen County,HAWORTH BORO,2.290
+Bergen County,HILLSDALE BORO,2.404
+Bergen County,HOHOKUS BORO,1.789
+Bergen County,LEONIA BORO,2.157
+Bergen County,LITTLE FERRY BORO,2.419
+Bergen County,LODI BORO,2.019
+Bergen County,LYNDHURST TWP,2.076
+Bergen County,MAHWAH TWP,1.544
+Bergen County,MAYWOOD BORO,2.133
+Bergen County,MIDLAND PARK BORO,2.464
+Bergen County,MONTVALE BORO,2.036
+Bergen County,MOONACHIE BORO,1.777
+Bergen County,NEW MILFORD BORO,2.482
+Bergen County,NORTH ARLINGTON BORO,2.219
+Bergen County,NORTHVALE BORO,2.470
+Bergen County,NORWOOD BORO,2.244
+Bergen County,OAKLAND BORO,2.254
+Bergen County,OLD TAPPAN BORO,1.820
+Bergen County,ORADELL BORO,2.540
+Bergen County,PALISADES PARK BORO,1.395
+Bergen County,PARAMUS BORO,1.481
+Bergen County,PARK RIDGE BORO,2.262
+Bergen County,RAMSEY BORO,2.254
+Bergen County,RIDGEFIELD BORO,1.667
+Bergen County,RIDGEFIELD PARK VILLAGE,2.744
+Bergen County,RIDGEWOOD VILLAGE,2.024
+Bergen County,RIVEREDGE BORO,2.558
+Bergen County,RIVERVALE TWP,2.342
+Bergen County,ROCHELLE PARK TWP,2.208
+Bergen County,ROCKLEIGH BORO,0.805
+Bergen County,RUTHERFORD BORO,2.311
+Bergen County,SADDLE BROOK TWP,2.255
+Bergen County,SADDLE RIVER BORO,1.051
+Bergen County,SO HACKENSACK TWP,1.916
+Bergen County,TEANECK TWP,2.250
+Bergen County,TENAFLY BORO,2.154
+Bergen County,TETERBORO BORO,0.870
+Bergen County,UPPER SADDLE RIV BORO,1.788
+Bergen County,WALDWICK BORO,2.261
+Bergen County,WALLINGTON BORO,2.178
+Bergen County,WASHINGTON TWP,2.033
+Bergen County,WESTWOOD BORO,2.188
+Bergen County,WOODCLIFF LAKE BORO,2.057
+Bergen County,WOOD RIDGE BORO,2.077
+Bergen County,WYCKOFF TWP,1.757
+Burlington County,BASS RIVER TWP,1.679
+Burlington County,BEVERLY CITY,3.501
+Burlington County,BORDENTOWN CITY,2.687
+Burlington County,BORDENTOWN TWP,2.148
+Burlington County,BURLINGTON CITY,3.280
+Burlington County,BURLINGTON TWP,2.067
+Burlington County,CHESTERFIELD TWP,2.458
+Burlington County,CINNAMINSON TWP,2.347
+Burlington County,DELANCO TWP,2.361
+Burlington County,DELRAN TWP,2.552
+Burlington County,EASTAMPTON TWP,2.172
+Burlington County,EDGEWATER PARK TWP,2.724
+Burlington County,EVESHAM TWP,2.366
+Burlington County,FIELDSBORO BORO,2.172
+Burlington County,FLORENCE TWP,2.146
+Burlington County,HAINESPORT TWP,1.869
+Burlington County,LUMBERTON TWP,2.000
+Burlington County,MANSFIELD TWP,2.307
+Burlington County,MAPLE SHADE TWP,2.578
+Burlington County,MEDFORD TWP,2.394
+Burlington County,MEDFORD LAKES BORO,2.535
+Burlington County,MOORESTOWN TWP,1.920
+Burlington County,MT HOLLY TWP,2.361
+Burlington County,MT LAUREL TWP,2.146
+Burlington County,NEW HANOVER TWP,1.553
+Burlington County,NO HANOVER TWP,1.889
+Burlington County,PALMYRA BORO,2.883
+Burlington County,PEMBERTON BORO,2.012
+Burlington County,PEMBERTON TWP,2.220
+Burlington County,RIVERSIDE TWP,2.821
+Burlington County,RIVERTON BORO,2.682
+Burlington County,SHAMONG TWP,2.194
+Burlington County,SOUTHAMPTON TWP,2.006
+Burlington County,SPRINGFIELD TWP,2.167
+Burlington County,TABERNACLE TWP,2.258
+Burlington County,WASHINGTON TWP,1.404
+Burlington County,WESTAMPTON TWP,2.210
+Burlington County,WILLINGBORO TWP,2.977
+Burlington County,WOODLAND TWP,2.350
+Burlington County,WRIGHTSTOWN BORO,1.999
+Camden County,AUDUBON BORO,2.927
+Camden County,AUDUBON PARK BORO,6.859
+Camden County,BARRINGTON BORO,3.171
+Camden County,BELLMAWR BORO,3.020
+Camden County,BERLIN BORO,2.723
+Camden County,BERLIN TWP,2.815
+Camden County,BROOKLAWN BORO,3.155
+Camden County,CAMDEN CITY,2.566
+Camden County,CHERRY HILL TWNSHP,2.663
+Camden County,CHESILHURST BORO,3.164
+Camden County,CLEMENTON BORO,3.378
+Camden County,COLLINGSWOOD BORO,2.763
+Camden County,GIBBSBORO BORO,3.513
+Camden County,GLOUCESTER CITY,3.566
+Camden County,GLOUCESTER TWP,2.872
+Camden County,HADDON TWP,2.719
+Camden County,HADDONFIELD BORO,2.636
+Camden County,HADDON HEIGHTS BORO,3.051
+Camden County,HI NELLA BORO,4.518
+Camden County,LAUREL SPRINGS BORO,4.159
+Camden County,LAWNSIDE BORO,3.518
+Camden County,LINDENWOLD BORO,3.602
+Camden County,MAGNOLIA BORO,3.243
+Camden County,MERCHANTVILLE BORO,3.772
+Camden County,MOUNT EPHRAIM BORO,3.565
+Camden County,OAKLYN BORO,3.550
+Camden County,PENNSAUKEN TWP,2.890
+Camden County,PINE HILL BORO,3.402
+Camden County,RUNNEMEDE BORO,3.061
+Camden County,SOMERDALE BORO,3.036
+Camden County,STRATFORD BORO,3.291
+Camden County,TAVISTOCK BORO,1.427
+Camden County,VOORHEES TWP,3.063
+Camden County,WATERFORD TWP,2.903
+Camden County,WINSLOW TWP,2.492
+Camden County,WOODLYNNE BORO,5.634
+Cape May County,AVALON BORO,0.376
+Cape May County,CAPE MAY CITY,0.655
+Cape May County,CAPE MAY POINT BORO,0.449
+Cape May County,DENNIS TWP,1.427
+Cape May County,LOWER TWP,1.132
+Cape May County,MIDDLE TWP,1.492
+Cape May County,NORTH WILDWOOD CITY,0.952
+Cape May County,OCEAN CITY CITY,0.665
+Cape May County,SEA ISLE CITY CITY,0.480
+Cape May County,STONE HARBOR BORO,0.440
+Cape May County,UPPER TWP,1.481
+Cape May County,WEST CAPE MAY BORO,0.748
+Cape May County,WEST WILDWOOD BORO,1.083
+Cape May County,WILDWOOD CITY,1.770
+Cape May County,WILDWOOD CREST BORO,0.947
+Cape May County,WOODBINE BORO,1.550
+Cumberland County,BRIDGETON CITY,3.617
+Cumberland County,COMMERCIAL TWP,2.401
+Cumberland County,DEERFIELD TWP,2.687
+Cumberland County,DOWNE TWP,2.398
+Cumberland County,FAIRFIELD TWP,2.377
+Cumberland County,GREENWICH TWP,2.917
+Cumberland County,HOPEWELL TWP,2.569
+Cumberland County,LAWRENCE TWP,2.579
+Cumberland County,MAURICE RIVER TWP,2.358
+Cumberland County,SHILOH BORO,2.702
+Cumberland County,STOW CREEK TWP,2.528
+Cumberland County,UPPER DEERFIELD TWP,2.551
+Cumberland County,VINELAND CITY,2.324
+Essex County,BELLEVILLE TWP,2.962
+Essex County,BLOOMFIELD TWP,2.603
+Essex County,CALDWELL BORO TWP,2.333
+Essex County,CEDAR GROVE TWP,2.030
+Essex County,EAST ORANGE CITY,2.888
+Essex County,ESSEX FELLS TWP,2.021
+Essex County,FAIRFIELD TWP,1.663
+Essex County,GLEN RIDGE TWP,2.393
+Essex County,IRVINGTON TWP,3.309
+Essex County,LIVINGSTON TWP,2.035
+Essex County,MAPLEWOOD TWP,2.686
+Essex County,MILLBURN TWP,1.652
+Essex County,MONTCLAIR TWP,2.268
+Essex County,NEWARK CITY,2.060
+Essex County,NORTH CALDWELL TWP,1.843
+Essex County,NUTLEY TWP,2.537
+Essex County,ORANGE CITY TWP,3.892
+Essex County,ROSELAND BORO,1.942
+Essex County,SOUTH ORANGE VILLAGE TWP,2.595
+Essex County,VERONA TWP,2.344
+Essex County,WEST CALDWELL TWP,2.169
+Essex County,WEST ORANGE TWP,3.367
+Gloucester County,CLAYTON BORO,2.609
+Gloucester County,DEPTFORD TWP,2.495
+Gloucester County,EAST GREENWICH TWP,2.362
+Gloucester County,ELK TWP,2.561
+Gloucester County,FRANKLIN TWP,2.450
+Gloucester County,GLASSBORO BORO,2.588
+Gloucester County,GREENWICH TWP,2.552
+Gloucester County,HARRISON TWP,2.324
+Gloucester County,LOGAN TWP,1.401
+Gloucester County,MANTUA TWP,2.373
+Gloucester County,MONROE TWP,2.622
+Gloucester County,NATIONAL PARK BORO,3.474
+Gloucester County,NEWFIELD BORO,2.650
+Gloucester County,PAULSBORO BORO,3.468
+Gloucester County,PITMAN BORO,3.075
+Gloucester County,SO HARRISON TWP,2.053
+Gloucester County,SWEDESBORO BORO,2.931
+Gloucester County,WASHINGTON TWP,2.557
+Gloucester County,WENONAH BORO,3.218
+Gloucester County,WEST DEPTFORD TWP,2.394
+Gloucester County,WESTVILLE BORO,3.486
+Gloucester County,WOODBURY CITY,3.535
+Gloucester County,WOODBURY HEIGHTS BORO,3.457
+Gloucester County,WOOLWICH TWP,2.522
+Hudson County,BAYONNE CITY,2.116
+Hudson County,EAST NEWARK BORO,1.683
+Hudson County,GUTTENBERG TOWN,2.400
+Hudson County,HARRISON TOWN,1.864
+Hudson County,HOBOKEN CITY,1.109
+Hudson County,JERSEY CITY CITY,1.919
+Hudson County,KEARNY TOWN,2.041
+Hudson County,NORTH BERGEN TWP,1.670
+Hudson County,SECAUCUS TOWN,2.027
+Hudson County,UNION CITY CITY,1.997
+Hudson County,WEEHAWKEN TWP,1.873
+Hudson County,WEST NEW YORK TOWN,1.862
+Hunterdon County,ALEXANDRIA TWP,2.251
+Hunterdon County,BETHLEHEM TWP,2.338
+Hunterdon County,BLOOMSBURY BORO,2.605
+Hunterdon County,CALIFON BORO,3.145
+Hunterdon County,CLINTON TOWN,2.925
+Hunterdon County,CLINTON TWP,2.542
+Hunterdon County,DELAWARE TWP,2.038
+Hunterdon County,EAST AMWELL TWP,1.882
+Hunterdon County,FLEMINGTON BORO,3.024
+Hunterdon County,FRANKLIN TWP,2.638
+Hunterdon County,FRENCHTOWN BORO,2.791
+Hunterdon County,GLEN GARDNER BORO,2.610
+Hunterdon County,HAMPTON BORO,3.402
+Hunterdon County,HIGH BRIDGE BORO,3.294
+Hunterdon County,HOLLAND TWP,2.307
+Hunterdon County,KINGWOOD TWP,2.003
+Hunterdon County,LAMBERTVILLE CITY,1.921
+Hunterdon County,LEBANON BORO,2.305
+Hunterdon County,LEBANON TWP,2.254
+Hunterdon County,MILFORD BORO,3.108
+Hunterdon County,RARITAN TWP,2.174
+Hunterdon County,READINGTON TWP,2.146
+Hunterdon County,STOCKTON BORO,2.063
+Hunterdon County,TEWKSBURY TWP,2.004
+Hunterdon County,UNION TWP,2.136
+Hunterdon County,WEST AMWELL TWP,2.128
+Mercer County,EAST WINDSOR TWP,2.480
+Mercer County,EWING TWP,2.773
+Mercer County,HAMILTON TWP,2.647
+Mercer County,HIGHTSTOWN BORO,3.331
+Mercer County,HOPEWELL BORO,2.696
+Mercer County,HOPEWELL TWP,2.497
+Mercer County,LAWRENCE TWP,2.545
+Mercer County,PENNINGTON BORO,2.505
+Mercer County,TRENTON CITY,3.728
+Mercer County,ROBBINSVILLE TWP,2.454
+Mercer County,WEST WINDSOR TWP,2.232
+Mercer County,PRINCETON,1.875
+Middlesex County,CARTERET BORO,2.153
+Middlesex County,CRANBURY TWP,1.514
+Middlesex County,DUNELLEN BORO,2.537
+Middlesex County,EAST BRUNSWICK TWP,2.400
+Middlesex County,EDISON TWP,2.086
+Middlesex County,HELMETTA BORO,2.189
+Middlesex County,HIGHLAND PARK BORO,2.881
+Middlesex County,JAMESBURG BORO,2.783
+Middlesex County,METUCHEN BORO,2.462
+Middlesex County,MIDDLESEX BORO,2.288
+Middlesex County,MILLTOWN BORO,2.503
+Middlesex County,MONROE TWP,1.617
+Middlesex County,NEW BRUNSWICK CITY,2.141
+Middlesex County,NORTH BRUNSWICK TWP,2.544
+Middlesex County,OLD BRIDGE TWP,1.849
+Middlesex County,PERTH AMBOY CITY,2.327
+Middlesex County,PISCATAWAY TWP,1.801
+Middlesex County,PLAINSBORO TWP,2.302
+Middlesex County,SAYREVILLE BORO,2.168
+Middlesex County,SOUTH AMBOY CITY,2.210
+Middlesex County,SOUTH BRUNSWICK TWP,1.963
+Middlesex County,SOUTH PLAINFIELD BORO,2.038
+Middlesex County,SOUTH RIVER BORO,1.917
+Middlesex County,SPOTSWOOD BORO,2.439
+Middlesex County,WOODBRIDGE TWP,2.471
+Monmouth County,ABERDEEN TWP,2.041
+Monmouth County,ALLENHURST BORO,0.468
+Monmouth County,ALLENTOWN BORO,2.507
+Monmouth County,ASBURY PARK CITY,1.691
+Monmouth County,ATLANTIC HIGHLANDS BORO,1.634
+Monmouth County,AVON BY THE SEA BORO,0.780
+Monmouth County,BELMAR BORO,0.988
+Monmouth County,BRADLEY BEACH BORO,0.969
+Monmouth County,BRIELLE BORO,1.326
+Monmouth County,COLTS NECK TOWNSHIP,1.536
+Monmouth County,DEAL BORO,0.475
+Monmouth County,EATONTOWN BORO,1.663
+Monmouth County,ENGLISHTOWN BORO,1.992
+Monmouth County,FAIR HAVEN BORO,1.491
+Monmouth County,FARMINGDALE BORO,1.908
+Monmouth County,FREEHOLD BORO,2.173
+Monmouth County,FREEHOLD TWP,1.715
+Monmouth County,HAZLET TWP,2.037
+Monmouth County,HIGHLANDS BORO,2.113
+Monmouth County,HOLMDEL TWP,1.718
+Monmouth County,HOWELL TWP,1.739
+Monmouth County,INTERLAKEN BORO,0.930
+Monmouth County,KEANSBURG BORO,2.536
+Monmouth County,KEYPORT BORO,2.176
+Monmouth County,LITTLE SILVER BORO,1.804
+Monmouth County,LOCH ARBOUR VILLAGE,0.515
+Monmouth County,LONG BRANCH CITY,1.486
+Monmouth County,MANALAPAN TWP,1.690
+Monmouth County,MANASQUAN BORO,1.041
+Monmouth County,MARLBORO TWP,1.737
+Monmouth County,MATAWAN BORO,2.389
+Monmouth County,MIDDLETOWN TWP,1.774
+Monmouth County,MILLSTONE TWP,1.666
+Monmouth County,MONMOUTH BEACH BORO,0.966
+Monmouth County,NEPTUNE TWP,1.757
+Monmouth County,NEPTUNE CITY BORO,1.939
+Monmouth County,OCEAN TWP,1.401
+Monmouth County,OCEANPORT BORO,1.533
+Monmouth County,RED BANK BORO,1.802
+Monmouth County,ROOSEVELT BORO,2.806
+Monmouth County,RUMSON BORO,1.184
+Monmouth County,SEA BRIGHT BORO,0.912
+Monmouth County,SEA GIRT BORO,0.525
+Monmouth County,SHREWSBURY BORO,1.809
+Monmouth County,SHREWSBURY TWP,2.002
+Monmouth County,LAKE COMO BORO,1.180
+Monmouth County,SPRING LAKE BORO,0.461
+Monmouth County,SPRING LAKE HEIGHTS BOR,1.154
+Monmouth County,TINTON FALLS BORO,1.492
+Monmouth County,UNION BEACH BORO,2.258
+Monmouth County,UPPER FREEHOLD TWP,2.015
+Monmouth County,WALL TWP,1.385
+Monmouth County,WEST LONG BRANCH BORO,1.436
+Morris County,BOONTON TOWN,2.423
+Morris County,BOONTON TWP,2.006
+Morris County,BUTLER BORO,2.392
+Morris County,CHATHAM BORO,1.584
+Morris County,CHATHAM TWP,1.512
+Morris County,CHESTER BORO,2.418
+Morris County,CHESTER TWP,2.195
+Morris County,DENVILLE TWP,2.037
+Morris County,DOVER TOWN,2.393
+Morris County,EAST HANOVER TWP,1.641
+Morris County,FLORHAM PARK BORO,1.343
+Morris County,HANOVER TWP,1.494
+Morris County,HARDING TWP,1.024
+Morris County,JEFFERSON TWP,2.511
+Morris County,KINNELON BORO,2.481
+Morris County,LINCOLN PARK BORO,2.381
+Morris County,MADISON BORO,1.521
+Morris County,MENDHAM BORO,2.016
+Morris County,MENDHAM TWP,1.951
+Morris County,MINE HILL TWP,2.037
+Morris County,MONTVILLE TWP,2.064
+Morris County,MORRIS TWP,1.669
+Morris County,MORRIS PLAINS BORO,1.928
+Morris County,MORRISTOWN TOWN,1.735
+Morris County,MOUNTAIN LAKES BORO,2.279
+Morris County,MOUNT ARLINGTON BORO,2.002
+Morris County,MOUNT OLIVE TWP,2.549
+Morris County,NETCONG BORO,3.061
+Morris County,PARSIPPANY TR HLS TWP,2.551
+Morris County,LONG HILL TWP,2.160
+Morris County,PEQUANNOCK TWP,1.880
+Morris County,RANDOLPH TWP,2.364
+Morris County,RIVERDALE BORO,1.796
+Morris County,ROCKAWAY BORO,2.652
+Morris County,ROCKAWAY TWP,2.361
+Morris County,ROXBURY TWP,2.133
+Morris County,VICTORY GARDENS BORO,2.203
+Morris County,WASHINGTON TWP,2.343
+Morris County,WHARTON BORO,2.820
+Ocean County,BARNEGAT TWP,1.952
+Ocean County,BARNEGAT LIGHT BORO,0.617
+Ocean County,BAY HEAD BORO,0.681
+Ocean County,BEACH HAVEN BORO,0.766
+Ocean County,BEACHWOOD BORO,1.792
+Ocean County,BERKELEY TWP,1.509
+Ocean County,BRICK TWP,1.654
+Ocean County,TOMS RIVER TWP,1.503
+Ocean County,EAGLESWOOD TWP,2.079
+Ocean County,HARVEY CEDARS BORO,0.714
+Ocean County,ISLAND HEIGHTS BORO,1.553
+Ocean County,JACKSON TWP,1.545
+Ocean County,LACEY TWP,1.782
+Ocean County,LAKEHURST BORO,2.222
+Ocean County,LAKEWOOD TWP,1.434
+Ocean County,LAVALLETTE BORO,0.646
+Ocean County,LITTLE EGG HARBOR TWP,1.860
+Ocean County,LONG BEACH TWP,0.665
+Ocean County,MANCHESTER TWP,1.593
+Ocean County,MANTOLOKING BORO,0.546
+Ocean County,OCEAN TWP,1.573
+Ocean County,OCEAN GATE BORO,1.762
+Ocean County,PINE BEACH BORO,1.683
+Ocean County,PLUMSTED TWP,1.849
+Ocean County,POINT PLEASANT BORO,1.501
+Ocean County,PT PLEASANT BEACH BORO,1.133
+Ocean County,SEASIDE HEIGHTS BORO,1.722
+Ocean County,SEASIDE PARK BORO,1.134
+Ocean County,SHIP BOTTOM BORO,0.741
+Ocean County,SOUTH TOMS RIVER BORO,2.182
+Ocean County,STAFFORD TWP,1.513
+Ocean County,SURF CITY BORO,0.681
+Ocean County,TUCKERTON BORO,2.089
+Passaic County,BLOOMINGDALE BORO,2.854
+Passaic County,CLIFTON CITY,2.274
+Passaic County,HALEDON BORO,2.915
+Passaic County,HAWTHORNE BORO,2.426
+Passaic County,LITTLE FALLS TWP,2.347
+Passaic County,NORTH HALEDON BORO,2.134
+Passaic County,PASSAIC CITY,2.230
+Passaic County,PATERSON CITY,2.591
+Passaic County,POMPTON LAKES BORO,2.708
+Passaic County,PROSPECT PARK BORO,3.137
+Passaic County,RINGWOOD BORO,2.756
+Passaic County,TOTOWA BORO,1.659
+Passaic County,WANAQUE BORO,2.751
+Passaic County,WAYNE TWP,2.248
+Passaic County,WEST MILFORD TWP,2.651
+Passaic County,WOODLAND PARK BORO,2.443
+Salem County,ALLOWAY TOWNSHIP,2.565
+Salem County,CARNEYS POINT TOWNSHIP,2.684
+Salem County,ELMER BORO,3.179
+Salem County,ELSINBORO TWP,2.773
+Salem County,LOWER ALLOWAY CREEK TWP,1.148
+Salem County,MANNINGTON TWP,3.125
+Salem County,OLDMANS TWP,2.323
+Salem County,PENNS GROVE BORO,3.975
+Salem County,PENNSVILLE TWP,3.946
+Salem County,PILESGROVE TWP,2.860
+Salem County,PITTSGROVE TWP,2.895
+Salem County,QUINTON TWP,2.679
+Salem County,SALEM CITY,5.304
+Salem County,UPPER PITTSGROVE TWP,2.561
+Salem County,WOODSTOWN BORO,3.365
+Somerset County,BEDMINSTER TWP,1.282
+Somerset County,BERNARDS TWP,1.806
+Somerset County,BERNARDSVILLE BORO,1.984
+Somerset County,BOUND BROOK BORO,2.330
+Somerset County,BRANCHBURG TWP,1.832
+Somerset County,BRIDGEWATER TWP,1.916
+Somerset County,FAR HILLS BORO,1.346
+Somerset County,FRANKLIN TWP,1.773
+Somerset County,GREEN BROOK TWP,2.242
+Somerset County,HILLSBOROUGH TWP,2.035
+Somerset County,MANVILLE BORO,2.290
+Somerset County,MILLSTONE BORO,1.769
+Somerset County,MONTGOMERY TWP,2.181
+Somerset County,NORTH PLAINFIELD BORO,2.781
+Somerset County,PEAPACK GLADSTONE BORO,1.698
+Somerset County,RARITAN BORO,2.120
+Somerset County,ROCKY HILL BORO,2.097
+Somerset County,SOMERVILLE BORO,2.744
+Somerset County,SO BOUND BROOK BORO,2.610
+Somerset County,WARREN TWP,1.900
+Somerset County,WATCHUNG BORO,2.018
+Sussex County,ANDOVER BORO,2.621
+Sussex County,ANDOVER TWP,2.936
+Sussex County,BRANCHVILLE BORO,2.095
+Sussex County,BYRAM TWP,2.755
+Sussex County,FRANKFORD TWP,2.187
+Sussex County,FRANKLIN BORO,2.820
+Sussex County,FREDON TWP,2.447
+Sussex County,GREEN TWP,2.719
+Sussex County,HAMBURG BORO,3.380
+Sussex County,HAMPTON TWP,2.267
+Sussex County,HARDYSTON TWP,2.119
+Sussex County,HOPATCONG BORO,2.176
+Sussex County,LAFAYETTE TWP,2.146
+Sussex County,MONTAGUE TWP,2.277
+Sussex County,NEWTON TOWN,2.926
+Sussex County,OGDENSBURG BORO,2.896
+Sussex County,SANDYSTON TWP,2.182
+Sussex County,SPARTA TWP,2.538
+Sussex County,STANHOPE BORO,3.116
+Sussex County,STILLWATER TWP,2.371
+Sussex County,SUSSEX BORO,2.778
+Sussex County,VERNON TWP,2.413
+Sussex County,WALPACK TWP,0.467
+Sussex County,WANTAGE TWP,2.287
+Union County,BERKELEY HEIGHTS TWP,1.961
+Union County,CLARK TWP,1.972
+Union County,CRANFORD TWP,2.126
+Union County,ELIZABETH CITY,2.072
+Union County,FANWOOD BORO,2.389
+Union County,GARWOOD BORO,2.255
+Union County,HILLSIDE TWP,2.530
+Union County,KENILWORTH BORO,2.069
+Union County,LINDEN CITY,2.201
+Union County,MOUNTAINSIDE BORO,1.600
+Union County,NEW PROVIDENCE BORO,2.141
+Union County,PLAINFIELD CITY,2.589
+Union County,RAHWAY CITY,2.717
+Union County,ROSELLE BORO,3.038
+Union County,ROSELLE PARK BORO,2.662
+Union County,SCOTCH PLAINS TWP,2.204
+Union County,SPRINGFIELD TWP,2.207
+Union County,SUMMIT CITY,1.554
+Union County,UNION TWP,2.315
+Union County,WESTFIELD TOWN,1.920
+Union County,WINFIELD TWP,22.521
+Warren County,ALLAMUCHY TWP,2.114
+Warren County,ALPHA BORO,2.871
+Warren County,BELVIDERE TOWN,3.416
+Warren County,BLAIRSTOWN TWP,2.271
+Warren County,FRANKLIN TWP,2.532
+Warren County,FRELINGHUYSEN TWP,2.282
+Warren County,GREENWICH TWP,2.585
+Warren County,HACKETTSTOWN TOWN,2.881
+Warren County,HARDWICK TWP,2.383
+Warren County,HARMONY TWP,1.628
+Warren County,HOPE TWP,2.310
+Warren County,INDEPENDENCE TWP,2.493
+Warren County,KNOWLTON TWP,2.367
+Warren County,LIBERTY TWP,2.341
+Warren County,LOPATCONG TWP,2.597
+Warren County,MANSFIELD TWP,2.578
+Warren County,OXFORD TWP,2.951
+Warren County,PHILLIPSBURG TOWN,3.229
+Warren County,POHATCONG TWP,3.283
+Warren County,WASHINGTON BORO,3.112
+Warren County,WASHINGTON TWP,2.813
+Warren County,WHITE TWP,1.872
