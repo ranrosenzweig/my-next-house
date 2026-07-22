@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useMemo, useRef } from 'react';
+import { type MutableRefObject, useEffect, useMemo, useRef } from 'react';
 
 import type { ScoredTown } from '../core/types';
 
@@ -30,21 +30,58 @@ function prefersDark(): boolean {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
 }
 
-/** Map-limit choices; 0 is the escape hatch back to every town. */
-const MAP_LIMITS = [25, 50, 100, 0] as const;
-const limitLabel = (n: number) => (n === 0 ? 'All' : String(n));
-
 interface Props {
   towns: ScoredTown[];
-  /** How many towns to plot, highest score first. 0 plots all. */
+  /** How many towns to plot, highest score first. Driven by the table's Rows. */
   limit: number;
-  onLimit: (limit: number) => void;
+  /** Clicking a pin selects that town's row in the table below. */
+  onSelect?: (geoid: string) => void;
+  /**
+   * Imperative bridge for row-hover preview: the table sets this so hovering a
+   * row can open that town's tooltip without a state change that re-renders the
+   * whole table on every mouse move. Pass a geoid to open, null to close.
+   */
+  hoverRef?: MutableRefObject<(geoid: string | null) => void>;
 }
 
-export function TownMap({ towns, limit, onLimit }: Props) {
+export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
+  // Plotted markers by geoid, so a row hover can find its pin, and a single
+  // standalone tooltip we own outright -- add/remove is deterministic, where
+  // opening and closing a marker's bound tooltip programmatically is not.
+  const markers = useRef<Map<string, L.CircleMarker>>(new Map());
+  const preview = useRef<L.Tooltip | null>(null);
+
+  // The marker layer is rebuilt only when `shown` changes, so read the latest
+  // handler through a ref rather than adding it to that effect's deps and
+  // re-plotting every pin whenever the parent re-renders.
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+
+  const clearPreview = () => {
+    preview.current?.remove();
+    preview.current = null;
+  };
+
+  useEffect(() => {
+    if (!hoverRef) return;
+    hoverRef.current = (geoid) => {
+      clearPreview();
+      if (!geoid || !map.current) return;
+      const marker = markers.current.get(geoid);
+      const content = marker?.getTooltip()?.getContent();
+      if (!marker || content == null) return;
+      preview.current = L.tooltip({ direction: 'top', offset: [0, -6] })
+        .setLatLng(marker.getLatLng())
+        .setContent(content)
+        .addTo(map.current);
+    };
+    return () => {
+      if (hoverRef) hoverRef.current = () => {};
+    };
+  }, [hoverRef]);
 
   const plottable = useMemo(
     () => towns.filter((t) => t.lat !== null && t.lon !== null && t.score !== null),
@@ -52,14 +89,15 @@ export function TownMap({ towns, limit, onLimit }: Props) {
   );
 
   /**
-   * The highest-scoring `limit` towns. Sorted here rather than trusting the
-   * incoming order, so the map plots the best regardless of the table's sort.
-   * 300+ pins overlap into a mass around NYC; the rest stay in the table.
+   * The first `limit` towns in the table's current order, so re-sorting the
+   * table by any column (score, income, price) re-plots the map to match its
+   * top rows. 300+ pins overlap into a mass around NYC; the rest stay in the
+   * table.
    */
-  const shown = useMemo(() => {
-    const byScore = [...plottable].sort((a, b) => b.score! - a.score!);
-    return limit > 0 ? byScore.slice(0, limit) : byScore;
-  }, [plottable, limit]);
+  const shown = useMemo(
+    () => (limit > 0 ? plottable.slice(0, limit) : plottable),
+    [plottable, limit],
+  );
 
   useEffect(() => {
     if (!holder.current || map.current) return;
@@ -78,10 +116,13 @@ export function TownMap({ towns, limit, onLimit }: Props) {
   useEffect(() => {
     if (!map.current || !layer.current) return;
     layer.current.clearLayers();
+    // The old markers are gone; the registry and any open preview go with them.
+    markers.current.clear();
+    clearPreview();
 
     for (const town of shown) {
       const score = town.score!;
-      L.circleMarker([town.lat!, town.lon!], {
+      const marker = L.circleMarker([town.lat!, town.lon!], {
         // 5, not 7: at the top-50 view the denser pockets (lower Westchester,
         // central Nassau) still touched -- 20 overlapping pairs at 7, 9 at 5,
         // measured. Radius is constant, so magnitude is not encoded twice; the
@@ -97,7 +138,9 @@ export function TownMap({ towns, limit, onLimit }: Props) {
             `Score ${score.toFixed(2)} · coverage ${Math.round(town.coverage * 100)}%`,
           { direction: 'top', offset: [0, -6] },
         )
+        .on('click', () => onSelectRef.current?.(town.geoid))
         .addTo(layer.current);
+      markers.current.set(town.geoid, marker);
     }
 
     if (shown.length > 0) {
@@ -124,25 +167,11 @@ export function TownMap({ towns, limit, onLimit }: Props) {
         </span>
         <span className="legend-end">10</span>
         <span className="spacer" />
-        <label className="map-limit">
-          Show
-          <select
-            value={limit}
-            onChange={(e) => onLimit(Number(e.target.value))}
-            aria-label="How many towns to map"
-          >
-            {MAP_LIMITS.map((n) => (
-              <option key={n} value={n}>
-                {limitLabel(n)}
-              </option>
-            ))}
-          </select>
-        </label>
         {/* One template literal: adjacent JSX expressions get split by comment
             markers in the server renderer, fragmenting the sentence. */}
         <span className="count">
           {shown.length < plottable.length
-            ? `${shown.length.toLocaleString()} best of ${plottable.length.toLocaleString()} mapped — the rest are in the table`
+            ? `Top ${shown.length.toLocaleString()} of ${plottable.length.toLocaleString()} mapped — the rest are in the table`
             : `${shown.length.toLocaleString()} of ${towns.length.toLocaleString()} mapped` +
               (plottable.length < towns.length ? ' — the rest have no score yet' : '')}
         </span>

@@ -34,8 +34,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     sortKey: 'score',
     sortDesc: true,
     query: '',
-    // The 50 best on the map; 300+ pins overlap into a blob around NYC.
-    mapLimit: 50,
+    hoverSyncMap: true,
   },
   factors: {
     school_quality: {

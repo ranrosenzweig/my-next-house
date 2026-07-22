@@ -65,7 +65,7 @@ describe('config round trip', () => {
       sortKey: 'median_home_price',
       sortDesc: false,
       query: 'bergen',
-      mapLimit: 100,
+      hoverSyncMap: false,
     };
     expect(roundTrip(arranged).ui).toEqual(arranged);
   });
@@ -102,10 +102,9 @@ describe('resetsPage: only a change to the listed rows returns to page 1', () =>
     }
   });
 
-  it('does not reset for the map limit or the weights panel', () => {
-    // Adjusting the map or collapsing the panel must not yank the reader off
+  it('does not reset for the weights panel or paging itself', () => {
+    // Collapsing the panel or turning the page must not yank the reader off
     // the row they were on.
-    expect(resetsPage({ mapLimit: 25 })).toBe(false);
     expect(resetsPage({ weightsOpen: false })).toBe(false);
     expect(resetsPage({ page: 4 })).toBe(false);
   });

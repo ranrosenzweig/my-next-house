@@ -142,11 +142,52 @@ await page.waitForSelector('.leaflet-container');
 const defaultMarks = await page.$$eval('.leaflet-interactive', (e) => e.length);
 check(defaultMarks === 50, 'the map plots the top 50 by default', `${defaultMarks} marks`);
 
-await page.selectOption('.map-limit select', '25');
+// One "Show" control now drives both the map pins and the table page size.
+await page.selectOption('.page-size select', '25');
 await page.waitForTimeout(400);
 const after25 = await page.$$eval('.leaflet-interactive', (e) => e.length);
-check(after25 === 25, 'the map-limit control changes how many are plotted', `${after25} marks`);
-await page.selectOption('.map-limit select', '50');
+check(after25 === 25, 'the Show control changes how many pins are plotted', `${after25} marks`);
+const rows25 = (await page.$$('tbody tr:not(.why-row)')).length;
+check(rows25 === 25, 'the same Show control sets the table page size', `${rows25} rows`);
+await page.selectOption('.page-size select', '50');
+
+// Clicking a pin highlights that town's row in the table, paging to it if it
+// sits elsewhere. Nothing but a browser fires the Leaflet click, so the suite
+// cannot see this at all.
+const beforeClick = await page.$$eval('tbody tr.selected', (r) => r.length);
+await page.locator('.leaflet-interactive').first().click();
+await page.waitForTimeout(300);
+const afterClick = await page.$$eval('tbody tr.selected', (r) => r.length);
+check(
+  beforeClick === 0 && afterClick === 1,
+  'clicking a map pin selects its table row',
+  `${beforeClick} → ${afterClick} selected`,
+);
+
+// The highlight is momentary: it clears itself 3s after the click.
+await page.waitForTimeout(3300);
+const afterTimeout = await page.$$eval('tbody tr.selected', (r) => r.length);
+check(afterTimeout === 0, 'the highlight clears after 3s', `${afterTimeout} still selected`);
+
+// Hovering a results row previews its town on the map by opening the marker's
+// tooltip. Leaflet tooltips are opened imperatively here, so only a browser
+// shows them -- the suite renders no map at all.
+// The waits clear Leaflet's ~200ms opacity fade, so a tooltip on its way out is
+// not miscounted as still open.
+await page.locator('tbody tr').first().hover();
+await page.waitForTimeout(400);
+const onHover = await page.$$eval('.leaflet-tooltip', (t) => t.length);
+check(onHover === 1, 'hovering a row opens its town tooltip on the map', `${onHover} tooltips`);
+// Moving to another row swaps the preview rather than stacking a second one.
+await page.locator('tbody tr').nth(3).hover();
+await page.waitForTimeout(400);
+const swap = await page.$$eval('.leaflet-tooltip', (t) => t.length);
+check(swap === 1, 'moving between rows keeps a single tooltip', `${swap} tooltips`);
+// Leaving the table entirely closes it.
+await page.getByRole('heading', { name: 'my-next-house' }).hover();
+await page.waitForTimeout(400);
+const offHover = await page.$$eval('.leaflet-tooltip', (t) => t.length);
+check(offHover === 0, 'leaving the row closes the tooltip', `${offHover} tooltips`);
 
 // Score breakdown: expanding a town must show a decomposition whose points add
 // up to the score on screen -- rounding each independently drifted off the

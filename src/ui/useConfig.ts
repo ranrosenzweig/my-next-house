@@ -63,10 +63,9 @@ const ROW_KEYS = ['query', 'showUnranked', 'rowsPerPage', 'sortKey', 'sortDesc']
  * Whether a ui change should send the table back to page 1.
  *
  * A change to what is listed must, or a filter strands you on a page that no
- * longer exists. A change that does not touch the table -- the map limit, the
- * weights panel -- must not, or adjusting the map yanks you off the row you
- * were reading. Exported so the rule is tested directly rather than through the
- * hook.
+ * longer exists. A change that does not touch the table -- the weights panel,
+ * the page itself -- must not, or it yanks you off the row you were reading.
+ * Exported so the rule is tested directly rather than through the hook.
  */
 export function resetsPage(patch: Partial<AppConfig['ui']>): boolean {
   return Object.keys(patch).some((k) => (ROW_KEYS as readonly string[]).includes(k));
@@ -90,7 +89,7 @@ export function useConfig() {
   }, [config]);
 
   // Keep the URL a shareable snapshot of the search. Only the scoring config
-  // affects the link, so browsing (sort, page, map limit) never rewrites it;
+  // affects the link, so browsing (sort, page, rows shown) never rewrites it;
   // replaceState, not push, so dragging a slider does not fill the history.
   useEffect(() => {
     const encoded = encodeConfig(config);
