@@ -41,7 +41,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     school_quality: {
       mode: 'higher_better', weight: 3,
       label: 'Schools', short: 'Schools',
-      source: 'EDFacts SY2017-18 — measured (% proficient)',
+      source: 'EDFacts SY2017-18 — measured (% proficient)', verified: '2026-07-18',
     },
     jewish_community: {
       mode: 'higher_better', weight: 3,
@@ -56,12 +56,13 @@ export const DEFAULT_CONFIG: AppConfig = {
     median_home_price: {
       mode: 'target', target: 1_000_000, weight: 2,
       label: 'Home price', short: 'Price',
-      source: 'Zillow ZHVI — measured',
+      source: 'Zillow ZHVI — measured', verified: '2026-07-18',
     },
     effective_tax_rate: {
       mode: 'lower_better', weight: 1.5,
       label: 'Property tax rate', short: 'Tax',
       source: 'NJ Div. of Taxation 2024 — effective rate, validated exact; NY not covered',
+      verified: '2026-07-22',
     },
     amenity_count: {
       mode: 'higher_better', weight: 1,
@@ -81,20 +82,23 @@ export const DEFAULT_CONFIG: AppConfig = {
     household_income: {
       mode: 'higher_better', weight: 0.5,
       label: 'Household income', short: 'Income',
-      source: 'Census ACS B19013 — measured',
+      source: 'Census ACS B19013 — measured', verified: '2026-07-18',
     },
     insured_rate: {
       mode: 'higher_better', weight: 0.5,
       label: 'Insured rate', short: 'Insured',
-      source: 'Census ACS S2701 — measured',
+      source: 'Census ACS S2701 — measured', verified: '2026-07-18',
     },
   },
 };
 
 /** Factor units, for display formatting only. */
 /** Per-mode provenance, shown next to the mode toggles so confidence is visible. */
-export const COMMUTE_SOURCE: Record<string, { label: string; source: string }> = {
-  train: { label: 'Train', source: 'GTFS schedules — validated ±7 min' },
+export const COMMUTE_SOURCE: Record<
+  string,
+  { label: string; source: string; verified?: string }
+> = {
+  train: { label: 'Train', source: 'GTFS schedules — validated ±7 min', verified: '2026-07-18' },
   bus: { label: 'Bus', source: 'GTFS schedules — NJ Transit only, no NY feed' },
   car: { label: 'Car', source: 'estimated from distance, not routed' },
 };

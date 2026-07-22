@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_CONFIG } from '../src/core/defaultConfig';
+import { COMMUTE_SOURCE, DEFAULT_CONFIG } from '../src/core/defaultConfig';
 import { applyCommuteModes, explainExclusions, rankTowns } from '../src/core/score';
 import type { Town } from '../src/core/types';
 import { App } from '../src/ui/App';
@@ -576,6 +576,22 @@ describeWithData('Glossary', () => {
 
   it('states each factor’s source verbatim, not a paraphrase', () => {
     for (const spec of Object.values(DEFAULT_CONFIG.factors)) expect(html).toContain(spec.source);
+  });
+
+  it('marks a verified source with the date it was last checked, shown on hover', () => {
+    const verified = Object.values(DEFAULT_CONFIG.factors).filter((s) => s.verified);
+    // Guards the badge itself: if none render, the assertion below is vacuous.
+    expect(verified.length).toBeGreaterThan(0);
+    for (const spec of verified) {
+      expect(html).toContain(`Last verified against ground truth on ${spec.verified}`);
+    }
+    // The commute factor carries its verified date on the mode, not the factor.
+    expect(html).toContain(`Last verified against ground truth on ${COMMUTE_SOURCE.train!.verified}`);
+  });
+
+  it('shows no verified badge for a source that has not been checked', () => {
+    // Jewish community is curated with no API; it must not claim verification.
+    expect(DEFAULT_CONFIG.factors.jewish_community!.verified).toBeUndefined();
   });
 
   it('derives the direction from the mode rather than hand-writing it', () => {
