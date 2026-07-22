@@ -1,0 +1,43 @@
+name: CI
+
+# Guards the hermetic half of CLAUDE.md rule 8 on every PR and push to main:
+# the checks that need no secret and no network, so they can never fail for the
+# wrong reason.
+#
+# Deliberately NOT run here:
+#   npm run pipeline      needs CENSUS_API_KEY and live Census/TIGERweb/Zillow/
+#                         GTFS/OSM pulls (gitignored into data/cache/)
+#   npm run check:visual  drives the real app, which fetches the pipeline's
+#                         public/data/towns.json
+# Both stay the local gate rule 8 already describes. Wiring them into CI would
+# depend on external services being up -- the kind of check that fails for the
+# wrong reason and gets deleted within a week.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # No lockfile in the repo, so `npm install` rather than `npm ci`.
+      - run: npm install --no-audit --no-fund
+
+      - name: tsc -b (types hold)
+        run: npx tsc -b
+
+      # The data-dependent render tests skip cleanly without public/data, which
+      # CI does not build; the rest of the suite runs.
+      - name: test (100+ tests)
+        run: npm test
+
+      - name: vite build (production build)
+        run: npx vite build
