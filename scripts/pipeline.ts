@@ -15,6 +15,7 @@ import type { Measure, Town } from '../src/core/types';
 import { fetchAmenityCounts } from './amenities';
 import { fetchCommuteMinutes } from './commute';
 import { parseCsv, splitRow } from './csv';
+import { fetchPropertyTaxRates } from './propertyTax';
 import { fetchRecreationCounts } from './recreation';
 import { fetchSchoolQuality } from './schools';
 
@@ -392,6 +393,7 @@ async function main() {
   const commute = await fetchCommuteMinutes(located);
   const amenities = await fetchAmenityCounts(located);
   const recreation = await fetchRecreationCounts(located);
+  const tax = fetchPropertyTaxRates(census);
 
   let zhviHits = 0;
   const towns: Town[] = census.map((row) => {
@@ -430,6 +432,9 @@ async function main() {
     const recreationCount = recreation.byTown.get(row.geoid);
     if (recreationCount !== undefined) values.recreation_count = recreationCount;
 
+    const taxRate = tax.byGeoid.get(row.geoid);
+    if (taxRate !== undefined) values.effective_tax_rate = taxRate;
+
     return {
       geoid: row.geoid,
       town: row.town,
@@ -465,13 +470,17 @@ async function main() {
     `${pct(towns, 'amenity_count')} of towns scored`);
   console.log(`recreation:${recreation.poiCount.toLocaleString()} rec features, ` +
     `${pct(towns, 'recreation_count')} of towns scored`);
+  console.log(`tax:       ${tax.matched} NJ towns matched an effective rate ` +
+    `(${pct(towns, 'effective_tax_rate')} of all), ${tax.ambiguousDropped} name+county collisions dropped`);
   for (const w of warnings) console.warn(`  WARN: ${w}`);
   console.log(`wrote      ${OUT}`);
 }
 
 const pctOf = (n: number, total: number) => `${Math.round((n / total) * 100)}%`;
 const pct = (towns: Town[], key: string) =>
-  pctOf(towns.filter((t) => t.values[key] !== null).length, towns.length);
+  // `!= null` catches both null and an absent key -- a factor only set on a
+  // match (effective_tax_rate) leaves no key at all on the towns it misses.
+  pctOf(towns.filter((t) => t.values[key] != null).length, towns.length);
 
 main().catch((err) => {
   console.error(err);

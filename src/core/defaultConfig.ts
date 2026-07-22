@@ -58,6 +58,11 @@ export const DEFAULT_CONFIG: AppConfig = {
       label: 'Home price', short: 'Price',
       source: 'Zillow ZHVI — measured',
     },
+    effective_tax_rate: {
+      mode: 'lower_better', weight: 1.5,
+      label: 'Property tax rate', short: 'Tax',
+      source: 'NJ Div. of Taxation 2024 — effective rate; NY not covered',
+    },
     amenity_count: {
       mode: 'higher_better', weight: 1,
       label: 'Walkable amenities', short: 'Walkable',
@@ -103,6 +108,7 @@ export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
   // Grouped, so a $1M town reads "$1,000k" rather than "$1000k" -- with the
   // default $1.5M ceiling a good share of towns land in four figures here.
   median_home_price: (v) => `$${Math.round(v / 1000).toLocaleString()}k`,
+  effective_tax_rate: (v) => `${v.toFixed(2)}%`,
   healthcare_index: (v) => v.toFixed(1),
   household_income: (v) => `$${(v / 1000).toFixed(0)}k`,
   insured_rate: (v) => `${v.toFixed(1)}%`,
