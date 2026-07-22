@@ -16,6 +16,12 @@ interface FactorBase {
   /** Table-header form. Falls back to `label`. Kept short to avoid a wide table. */
   short?: string;
   source: string;
+  /**
+   * ISO date (YYYY-MM-DD) the source was last checked against `towns.csv`
+   * ground truth via `/verify-source`. Held here next to `source` so the claim
+   * is explicit, not inferred from the prose. Absent means not (yet) verified.
+   */
+  verified?: string;
 }
 
 export type FactorSpec =

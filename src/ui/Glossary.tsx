@@ -17,6 +17,19 @@ interface Props {
   towns: ScoredTown[];
 }
 
+/**
+ * Small green pill marking a source checked against `towns.csv` ground truth.
+ * The date it was last checked is shown on hover rather than inline, so the
+ * source line stays short; the pill still reads "verified" at a glance.
+ */
+function VerifiedBadge({ date }: { date: string }) {
+  return (
+    <span className="doc-verified" title={`Last verified against ground truth on ${date}`}>
+      verified
+    </span>
+  );
+}
+
 /** How a factor's raw value maps onto "better". Derived, never hand-written. */
 function direction(key: string, spec: FactorSpec): string {
   if (spec.mode === 'higher_better') return 'Higher is better.';
@@ -61,6 +74,7 @@ export function Glossary({ config, towns }: Props) {
                   <p className="doc-line">
                     <span className="doc-key">Source </span>
                     {spec.source}
+                    {spec.verified && <VerifiedBadge date={spec.verified} />}
                   </p>
                   <p className="doc-line">
                     <span className="doc-key">Coverage </span>
@@ -109,6 +123,7 @@ function CommuteDetail({ config }: { config: AppConfig }) {
           return (
             <li key={mode} className={on ? 'on' : undefined}>
               {`${meta.label} — ${meta.source}${on ? '' : ' (not selected)'}`}
+              {meta.verified && <VerifiedBadge date={meta.verified} />}
             </li>
           );
         })}

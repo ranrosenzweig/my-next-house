@@ -1,0 +1,110 @@
+/**
+ * Effective property-tax rate per town (New Jersey only).
+ *
+ * The source is the NJ Division of Taxation's annual "General Tax Rates" table,
+ * published as a PDF. It carries two columns; only the EFFECTIVE rate is used --
+ * it normalises to true market value, whereas the general rate is per $100 of
+ * *assessed* value and each town assesses at a different fraction of market, so
+ * the general rate ranks towns wrong (Livingston's general 6.197 vs effective
+ * 3.309). The extract lives in data/curated; refresh notes are in its header.
+ *
+ * NJ only. New York has no single comparable rate -- county, municipal, and
+ * school levies stack on assessed value with a separate village layer -- so NY
+ * towns are left null, which renormalises away rather than scoring as zero.
+ *
+ * Names are not unique: NJ has six "Washington" municipalities, and Warren
+ * County alone holds two (a township and a borough) at different rates. Census
+ * cleans the municipal type off the name, so those two collapse to one key that
+ * cannot be told apart -- that key is dropped to null rather than guessed.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { parseCsv } from './csv';
+
+const CSV = join('data', 'curated', 'nj_effective_tax_rates_2024.csv');
+
+/**
+ * The tax table and Census spell the same town differently -- "FAIRLAWN BORO"
+ * vs "Fair Lawn", "HASBROUCK HGHTS" vs "Hasbrouck Heights", "WOOD RIDGE" vs
+ * "Wood-Ridge". Collapsing to alphanumeric-only handles the spacing and hyphen
+ * gaps; the few genuine abbreviations the table uses are expanded first.
+ */
+const ABBREV: [RegExp, string][] = [
+  [/\bhghts\b/g, 'heights'],
+  [/\bhts\b/g, 'heights'],
+  [/\briv\b/g, 'river'],
+  [/\btr hls\b/g, 'troy hills'],
+];
+function norm(s: string): string {
+  let x = ` ${s.toLowerCase()} `;
+  for (const [re, to] of ABBREV) x = x.replace(re, ` ${to} `);
+  return x.replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * Split a raw district into its name and whether it is a city.
+ *
+ * The type suffix is load-bearing for the *-City towns: the table writes both
+ * "EGG HARBOR CITY" (the city) and "EGG HARBOR TWP" (the township), and only
+ * the suffix tells them apart -- Census keeps them as "Egg Harbor City" and
+ * "Egg Harbor". "TWNSHP" and "TR HLS" are the table's own abbreviations.
+ */
+const TYPE = /\s+(city|town|township|twp|twnshp|twsp|borough|boro|village|vlg|cdp)$/i;
+function parseDistrict(raw: string): { base: string; isCity: boolean } {
+  const m = TYPE.exec(raw);
+  return { base: m ? raw.slice(0, m.index).trim() : raw.trim(), isCity: m?.[1]?.toLowerCase() === 'city' };
+}
+
+export interface TaxResult {
+  /** Town GEOID -> effective tax rate (percent of true market value). */
+  byGeoid: Map<string, number>;
+  matched: number;
+  /** GEOIDs dropped because two districts resolved to them at different rates. */
+  ambiguousDropped: number;
+}
+
+export function fetchPropertyTaxRates(
+  towns: { geoid: string; town: string; county: string | null; state: 'NJ' | 'NY' }[],
+): TaxResult {
+  // Census town set per county: normalized name -> the GEOIDs that share it.
+  // A name shared by two towns in one county (Freehold borough vs township,
+  // both cleaned to "Freehold") cannot be told apart and is left unresolved.
+  const census = new Map<string, Map<string, Set<string>>>();
+  for (const t of towns) {
+    if (t.state !== 'NJ' || !t.county) continue;
+    let byName = census.get(t.county);
+    if (!byName) census.set(t.county, (byName = new Map()));
+    const k = norm(t.town);
+    let geoids = byName.get(k);
+    if (!geoids) byName.set(k, (geoids = new Set()));
+    geoids.add(t.geoid);
+  }
+
+  // Resolve each rate to a GEOID via the Census set. A GEOID reached by two
+  // different rates is a genuine collision and is dropped rather than guessed.
+  const rateByGeoid = new Map<string, number>();
+  const conflicted = new Set<string>();
+  for (const row of parseCsv(readFileSync(CSV, 'utf8'))) {
+    const rate = Number(row.effective_rate);
+    if (!Number.isFinite(rate)) continue;
+    const byName = census.get(row.county!);
+    if (!byName) continue;
+
+    const { base, isCity } = parseDistrict(row.district!);
+    // A *-City town keeps "City" (Egg Harbor City); a plain city drops it
+    // (Hoboken). Prefer the "<base> city" town, and only when it really exists.
+    const geoids = (isCity && byName.get(norm(`${base} city`))) || byName.get(norm(base));
+    if (!geoids || geoids.size !== 1) continue;
+
+    const geoid = [...geoids][0]!;
+    const prior = rateByGeoid.get(geoid);
+    if (prior !== undefined && prior !== rate) conflicted.add(geoid);
+    rateByGeoid.set(geoid, rate);
+  }
+
+  const byGeoid = new Map<string, number>();
+  for (const [geoid, rate] of rateByGeoid) if (!conflicted.has(geoid)) byGeoid.set(geoid, rate);
+
+  return { byGeoid, matched: byGeoid.size, ambiguousDropped: conflicted.size };
+}
