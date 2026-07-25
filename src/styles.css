@@ -191,16 +191,34 @@ nav.tabs button[aria-selected='true'] { color: var(--text-primary); border-botto
 .count { color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* --- results table -------------------------------------------------------- */
-/* overflow-x is a fallback for very narrow viewports, not the normal case:
-   the column budget below is set so the table fits without it on a laptop. */
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-th, td { text-align: left; padding: 7px 6px; white-space: nowrap; overflow: hidden; }
+/* A scroll container clips in both directions, so the research note opened on
+   one of the last rows fell out of the bottom -- 4px of a 51px popover,
+   measured. The padding puts that room inside the clip box and the negative
+   margin takes it back out of the flow, so nothing below the table moves and
+   the popover has somewhere to be. Reserving it on hover instead oscillated:
+   the growth moved the row, which dropped the hover, which removed the growth. */
+.table-wrap { overflow-x: auto; padding-bottom: 72px; margin-bottom: -72px; }
+/* Below the budget the table scrolls sideways; it does not compress. `width:
+   100%` alone let fixed layout starve the columns instead, and since numbers
+   are right-aligned it was the *left* of one that got cut: at a 1024 viewport
+   the price column had 39px for a 44px value and "$1,141k" rendered as "141k".
+   A plausible wrong number, on a page whose whole job is comparing numbers.
+   Nothing in the DOM was wrong, so no test in the suite could see it.
+
+   1100px is the value budget: at that width the ten factor columns get 61px
+   each against a widest value of 45px plus 12px of padding. */
+table { width: 100%; min-width: 1100px; border-collapse: collapse; table-layout: fixed; }
+th, td { text-align: left; padding: 7px 6px; white-space: nowrap; }
+/* The clip stays on the header row and comes off the body. A header is a label
+   whose full text is on the `title` and in the Glossary, so trimming "Recreation"
+   costs a reader nothing; a value is the datum itself. Budgeting every column to
+   its header instead ("Recreation" wants 93px against its values' 34px) would
+   need a 1320px table and put a 1366 laptop into horizontal scroll. */
 thead th {
   font-size: 11px; font-weight: 600; color: var(--text-muted);
   text-transform: uppercase; letter-spacing: 0.03em;
   border-bottom: 1px solid var(--baseline);
-  cursor: pointer; user-select: none;
+  cursor: pointer; user-select: none; overflow: hidden;
 }
 
 /* Fixed layout needs an explicit budget. Text columns may wrap; numbers may not. */
@@ -213,6 +231,25 @@ col.c-cov { width: 52px; }
 td.town-cell, td.county-cell { white-space: normal; word-break: break-word; }
 thead th.numeric, td.numeric { text-align: right; font-variant-numeric: tabular-nums; }
 thead th:hover { color: var(--text-secondary); }
+
+/* Rank and town hold their place while the rest of the row scrolls under them.
+   Without this a phone scrolled to the price column shows ten numbers and no
+   way to tell whose they are. The offset is `col.c-rank` above; the two move
+   together. The rest of the row passes underneath, so these cells need an
+   opaque background of their own -- which then has to restage the row states
+   the transparent background used to inherit, below. */
+thead th:first-child, tbody td.rank-col { position: sticky; left: 0; }
+thead th:nth-child(2), tbody td.town-cell { position: sticky; left: 30px; }
+thead th:first-child, thead th:nth-child(2), tbody td.rank-col, tbody td.town-cell {
+  z-index: 1; background: var(--surface);
+}
+/* The wash is translucent, so it goes on as a layer over that background rather
+   than replacing it -- which is exactly what it does on the cells that are not
+   sticky. */
+tbody tr:hover td.rank-col, tbody tr:hover td.town-cell,
+tbody tr.selected td.rank-col, tbody tr.selected td.town-cell {
+  background-image: linear-gradient(var(--accent-wash), var(--accent-wash));
+}
 
 /* The sort control is a button so it can be tabbed to and pressed; it inherits
    the header's type and fills the cell so the whole header stays clickable. */
@@ -268,6 +305,8 @@ td .state-tag { color: var(--text-muted); font-weight: 400; font-size: 12px; mar
 /* Focus as well as hover: on a hover-only rule the curated research was
    unreachable by keyboard and by touch, which is where it was most wanted. */
 .has-note:hover .note-pop, .has-note:focus-visible .note-pop { display: block; }
+/* `.table-wrap` above reserves the room this needs on the last row, where the
+   table's own scroll container would otherwise clip it away. */
 
 /* Value over a bar of its normalized strength -- same 0-10 scale in every
    column, so unlike units stay comparable. Thin and recessive: the number is
@@ -588,4 +627,40 @@ button.action:hover { background: var(--accent-wash); }
   /* Stacked, there is no column to hold open -- an invisible cell would just
      be a gap between the labels and the slider. */
   .cutoff-empty { display: none; }
+}
+
+/* --- touch ---------------------------------------------------------------- */
+/* Keyed on the pointer, not the viewport: a 1024px tablet is touched and a
+   narrow desktop window is not, and it is the finger that sets these sizes.
+   The same signal turns off one-finger map dragging in TownMap. */
+@media (pointer: coarse) {
+  /* iOS Safari zooms the whole page in when a focused field is under 16px, and
+     it does not zoom back out. Every field here was 12-14px. Each is named
+     rather than caught by a bare `input`: they all set `font: inherit`, and the
+     shorthand carries a size that a lower-specificity selector cannot beat. */
+  .controls input[type='search'], .page-size select, .cutoff input,
+  .field-row input[type='number'], .exclude-row input[list] { font-size: 16px; }
+
+  /* Controls a finger has to land on. 56px-wide cutoff boxes still take a
+     four-digit price at 16px, so only their height moves. */
+  .pager button, .page-size select, .share-link, .mode-chip, button.action,
+  nav.tabs button, .cutoff input, .controls input[type='search'],
+  .field-row input[type='number'], .exclude-row input[list] { min-height: 44px; }
+
+  /* Padding, not height, where the control sits inside a line of text: the
+     target grows and the negative margin leaves the layout where it was. */
+  .has-note { padding: 12px; margin: -12px -12px -12px -7px; }
+  .town-toggle, button.linky { padding: 12px 0; margin: -12px 0; }
+  /* No negative margin here -- `thead th` clips its overflow, so a target that
+     reached past the cell would be neither painted nor tappable. The header row
+     takes the extra height instead. */
+  .sort-button { display: block; padding: 14px 0; }
+
+  /* Leaflet's own `.leaflet-touch .leaflet-bar a` sets 30px and out-specifies a
+     plain class selector. These are the way to zoom now that one finger scrolls
+     the page rather than panning the map. */
+  .leaflet-touch .leaflet-bar a.leaflet-control-zoom-in,
+  .leaflet-touch .leaflet-bar a.leaflet-control-zoom-out {
+    width: 44px; height: 44px; line-height: 44px; font-size: 22px;
+  }
 }

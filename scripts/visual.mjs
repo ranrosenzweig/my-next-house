@@ -227,18 +227,116 @@ check(
 );
 await page.locator('.weights > summary').click();
 
-// Narrow: the factor grid collapses to one column at 640px. Overflow here is
-// the failure that `overflow-x` on the table quietly hides on a phone.
-console.log('Narrow viewport (390px)');
+// Narrow: the factor grid collapses to one column at 640px, and the results
+// table scrolls inside its wrapper rather than compressing its columns.
+//
+// The check here used to assert only that the page does not scroll sideways --
+// which is exactly what compressing the columns achieves. It passed at 390px
+// while every one of the 500 values on screen was clipped to zero width, and
+// passed at 1024 while "$1,141k" rendered as "141k". A value is measured
+// against its own box now, so the failure is the clipping itself and the page
+// width it happens at is beside the point.
+console.log('Narrow viewports');
 await page.getByRole('tab', { name: 'Results' }).click();
+for (const width of [1400, 1024, 768, 390]) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.waitForTimeout(250);
+  const fit = await page.evaluate(() => {
+    // A Range over the text, not the span's own box: the span is a flex item
+    // clamped to its parent, so its rect reports the space it was given rather
+    // than the space its text needs, and the overflow is invisible to it.
+    const textWidth = (el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().width;
+    };
+    let clipped = 0;
+    let worst = '';
+    for (const value of document.querySelectorAll('.factor-value')) {
+      const have = value.parentElement.getBoundingClientRect().width;
+      const need = textWidth(value);
+      if (need <= have + 0.5) continue;
+      clipped++;
+      if (!worst)
+        worst = `"${value.textContent.trim()}" needs ${Math.round(need)}px, has ${Math.round(have)}px`;
+    }
+    const de = document.documentElement;
+    return { clipped, worst, scroll: de.scrollWidth, client: de.clientWidth };
+  });
+  check(fit.clipped === 0, `no clipped values at ${width}px`, fit.worst || `${fit.clipped} clipped`);
+  // Still worth asserting: the table scrolls within `.table-wrap`, so it must
+  // not drag the page sideways with it.
+  check(
+    fit.scroll <= fit.client,
+    `page does not scroll sideways at ${width}px`,
+    `${fit.scroll} vs ${fit.client}`,
+  );
+}
 await page.setViewportSize({ width: 390, height: 900 });
-const narrow = await page.evaluate(() => ({
-  scroll: document.documentElement.scrollWidth,
-  client: document.documentElement.clientWidth,
-}));
-check(narrow.scroll <= narrow.client, 'no sideways scroll at 390px', `${narrow.scroll} vs ${narrow.client}`);
 await page.screenshot({ path: `${OUT}/narrow.png`, fullPage: true });
 await page.setViewportSize({ width: 1400, height: 1000 });
+
+// The curated research note is a positioned popover under its cell. With
+// `overflow: hidden` on every cell it was clipped away outright -- present in
+// the DOM, 320px wide, and not one pixel of it on screen at any viewport, on a
+// hover the tests could fire and a human could not see the result of.
+console.log('Research note');
+/** Width and height of the popover that survives every clipping ancestor. */
+const openNote = async (locator) => {
+  await locator.scrollIntoViewIfNeeded();
+  await locator.hover();
+  await page.waitForTimeout(250);
+  return locator.evaluate((el) => {
+    const pop = el.querySelector('.note-pop');
+    if (!pop) return { w: 0, h: 0 };
+    const r = pop.getBoundingClientRect();
+    // Intersect with every clipping ancestor, which is what "visible" means
+    // here -- the popover's own rect said 320x51 the whole time it was hidden.
+    let clip = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+    for (let a = el.parentElement; a; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const b = a.getBoundingClientRect();
+      clip = {
+        left: Math.max(clip.left, b.left),
+        top: Math.max(clip.top, b.top),
+        right: Math.min(clip.right, b.right),
+        bottom: Math.min(clip.bottom, b.bottom),
+      };
+    }
+    return {
+      w: Math.round(Math.max(0, Math.min(r.right, clip.right) - Math.max(r.left, clip.left))),
+      h: Math.round(Math.max(0, Math.min(r.bottom, clip.bottom) - Math.max(r.top, clip.top))),
+    };
+  });
+};
+
+const noteButton = page.locator('.has-note').first();
+if ((await noteButton.count()) > 0) {
+  const mid = await openNote(noteButton);
+  check(
+    mid.w > 100 && mid.h > 40,
+    'the research note is visible when opened',
+    `${mid.w}x${mid.h}px survives its clipping ancestors`,
+  );
+}
+
+// The same note on the last row, where `.table-wrap` clips it from below
+// instead. Filtering to one town is the shortest way to make a noted town the
+// bottom row; unfiltered it showed 4px of 51px and this passed on the row above.
+await page.fill(".controls input[type='search']", 'Livingston');
+await page.waitForTimeout(500);
+const lastNote = page.locator('.has-note').first();
+if ((await lastNote.count()) > 0) {
+  const last = await openNote(lastNote);
+  check(
+    last.w > 100 && last.h > 40,
+    'the research note is visible on the last row',
+    `${last.w}x${last.h}px survives its clipping ancestors`,
+  );
+}
+await page.fill(".controls input[type='search']", '');
+await page.waitForTimeout(300);
 
 // Share link: the copy button must put the current URL on the clipboard, and
 // that URL must carry the tuned search so a fresh session restores it.
@@ -261,6 +359,99 @@ check(
   'the copy button copies the current URL',
   `label "${label}", clip ${clip === page.url() ? 'matches' : 'differs'}`,
 );
+
+// Touch, in its own context: a one-finger drag over the map has to scroll the
+// page, not pan the map. Measured before the fix, the same swipe moved the page
+// 0px and the map pane 200px. Nothing about this is visible without emulated
+// touch -- a mouse drag over the map is unambiguous and always was.
+console.log('Touch');
+const touch = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  isMobile: true,
+});
+const touchPage = await touch.newPage();
+await touchPage.goto(url, { waitUntil: 'networkidle' });
+await touchPage.waitForSelector('.leaflet-container');
+await touchPage.waitForTimeout(600);
+// Raw CDP: Playwright's touchscreen taps but does not drag.
+const cdp = await touch.newCDPSession(touchPage);
+const swipe = async (x, y, dy) => {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 8; i++) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x, y: y + (dy * i) / 8 }],
+    });
+    await touchPage.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await touchPage.waitForTimeout(400);
+};
+await touchPage.locator('.map').scrollIntoViewIfNeeded();
+await touchPage.waitForTimeout(300);
+const mapBox = await touchPage.locator('.map').boundingBox();
+const scrollBefore = await touchPage.evaluate(() => window.scrollY);
+await swipe(mapBox.x + mapBox.width / 2, mapBox.y + mapBox.height / 2, -200);
+const scrollAfter = await touchPage.evaluate(() => window.scrollY);
+check(
+  scrollAfter - scrollBefore > 100,
+  'a swipe over the map scrolls the page',
+  `moved ${Math.round(scrollAfter - scrollBefore)}px`,
+);
+
+// The table scrolls sideways on a phone, and a row scrolled away from its name
+// is a row of anonymous numbers. Rank and town are sticky; this is the assertion
+// that they actually stayed.
+await touchPage.getByRole('tab', { name: 'Results' }).click();
+await touchPage.locator('.table-wrap').scrollIntoViewIfNeeded();
+await touchPage.waitForTimeout(300);
+const sticky = await touchPage.evaluate(async () => {
+  const cell = () => Math.round(document.querySelector('tbody td.town-cell').getBoundingClientRect().left);
+  const wrap = document.querySelector('.table-wrap');
+  const before = cell();
+  wrap.scrollLeft = 400;
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return { before, after: cell(), scrolled: wrap.scrollLeft };
+});
+check(
+  sticky.scrolled > 0 && sticky.before === sticky.after,
+  'the town column holds its place when the table scrolls',
+  `left ${sticky.before} -> ${sticky.after} after scrolling ${sticky.scrolled}px`,
+);
+
+// Targets and field sizes under a coarse pointer. 44px is the size a finger
+// hits reliably; a field under 16px makes iOS Safari zoom the page in on focus
+// and not come back out. Both tabs, since Settings is nearly all fields.
+for (const tab of ['Results', 'Settings']) {
+  await touchPage.getByRole('tab', { name: tab }).click();
+  await touchPage.waitForTimeout(350);
+  const sizes = await touchPage.evaluate(() => {
+    const small = new Set();
+    const controls =
+      'button, input, select, summary, [role=tab], a.leaflet-control-zoom-in, a.leaflet-control-zoom-out';
+    for (const el of document.querySelectorAll(controls)) {
+      const b = el.getBoundingClientRect();
+      // Sliders and checkboxes are dragged and toggled, not aimed at, and the
+      // map attribution links are Leaflet's own furniture.
+      if (b.width === 0 || ['range', 'checkbox'].includes(el.type)) continue;
+      if (el.closest('.leaflet-control-attribution')) continue;
+      if (b.height < 43.5) small.add(`${el.tagName.toLowerCase()}.${[...el.classList].join('.')} ${Math.round(b.height)}px`);
+    }
+    const fields = [...document.querySelectorAll('input, select, textarea')].filter(
+      (e) => !['range', 'checkbox'].includes(e.type),
+    );
+    return {
+      small: [...small],
+      minField: fields.length
+        ? Math.min(...fields.map((e) => parseFloat(getComputedStyle(e).fontSize)))
+        : 16,
+    };
+  });
+  check(sizes.small.length === 0, `${tab}: every control is 44px or taller`, sizes.small.join(', '));
+  check(sizes.minField >= 16, `${tab}: no field under 16px`, `smallest ${sizes.minField}px`);
+}
+await touch.close();
 
 console.log('Console');
 check(consoleErrors.length === 0, 'no console or page errors', consoleErrors.join(' | '));
