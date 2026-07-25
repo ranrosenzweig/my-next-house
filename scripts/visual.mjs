@@ -420,6 +420,18 @@ check(
   `left ${sticky.before} -> ${sticky.after} after scrolling ${sticky.scrolled}px`,
 );
 
+// Sorting is reachable by tapping a header, but the caret that says so rested
+// at zero opacity and only appeared on hover -- which a touch screen never
+// sends. Read without hovering anything, as a phone does.
+const carets = await touchPage.$$eval('.sort-caret:not(.on)', (els) =>
+  els.map((e) => Number(getComputedStyle(e).opacity)),
+);
+check(
+  carets.length > 0 && Math.min(...carets) > 0,
+  'unsorted columns show they can be sorted',
+  `${carets.length} carets, faintest ${Math.min(...carets)}`,
+);
+
 // Targets and field sizes under a coarse pointer. 44px is the size a finger
 // hits reliably; a field under 16px makes iOS Safari zoom the page in on focus
 // and not come back out. Both tabs, since Settings is nearly all fields.
