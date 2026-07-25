@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../src/core/defaultConfig';
 import { decodeConfig, encodeConfig } from '../src/core/shareUrl';
 import type { AppConfig, FactorSpec } from '../src/core/types';
-import { hydratePartial } from '../src/ui/useConfig';
+import { hydrate, hydratePartial } from '../src/ui/useConfig';
 
 /** Apply a share string the way the app does: decode, then merge over defaults. */
 const applyLink = (encoded: string): AppConfig => hydratePartial(decodeConfig(encoded)!);
@@ -133,6 +133,45 @@ describe('hostile share link', () => {
     expect(config.search.commuteModes).toEqual(DEFAULT_CONFIG.search.commuteModes);
     expect(config.search.excludedGeoids).toEqual([]);
     expect(config.search.excludedCounties).toEqual([]);
+  });
+
+  it('coerces wrong-typed numbers instead of carrying them into a render', () => {
+    // A string weight does not throw here -- it throws two components later at
+    // spec.weight.toFixed(1), which is why the previous version of this test
+    // passed while the app went blank. Assert the value, not the absence of a
+    // throw.
+    const config = hydrateLink({
+      f: {
+        school_quality: { w: '9', m: {} },
+        median_home_price: { w: [1], t: 'cheap' },
+      },
+    });
+    const school = config.factors.school_quality!;
+    const price = config.factors.median_home_price!;
+    expect(typeof school.weight).toBe('number');
+    expect(typeof price.weight).toBe('number');
+    expect(school.mode === 'higher_better' && school.min).toBeUndefined();
+    expect(price.mode === 'target' && typeof price.target).toBe('number');
+  });
+
+  it('drops non-string members of the exclusion arrays', () => {
+    // Array.isArray vouches for the container only; an object inside reaches
+    // React as a child and throws "Objects are not valid as a React child".
+    const config = hydrateLink({
+      s: { excludedGeoids: [{}, '3400112345', 7], excludedCounties: [null, 'NJ|Essex County'] },
+    });
+    expect(config.search.excludedGeoids).toEqual(['3400112345']);
+    expect(config.search.excludedCounties).toEqual(['NJ|Essex County']);
+  });
+
+  it('heals a config already poisoned in storage, not just a fresh link', () => {
+    // Anyone who opened a hostile link before this fix has the bad value saved,
+    // and it reloads on a clean URL. The merge must repair it or they stay
+    // broken forever.
+    const poisoned = JSON.stringify({
+      factors: { school_quality: { weight: '9', mode: 'higher_better' } },
+    });
+    expect(typeof hydrate(poisoned).factors.school_quality!.weight).toBe('number');
   });
 
   it('never throws, whatever the payload shape', () => {
