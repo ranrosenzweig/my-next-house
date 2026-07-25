@@ -18,6 +18,11 @@ on:
   push:
     branches: [main]
 
+# Nothing here writes to the repo, so the token gets read and nothing else,
+# rather than whatever the repo default happens to be.
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -28,8 +33,10 @@ jobs:
         with:
           node-version: 20
 
-      # No lockfile in the repo, so `npm install` rather than `npm ci`.
-      - run: npm install --no-audit --no-fund
+      # `npm ci`, not `npm install`: package-lock.json is committed, and
+      # `install` re-resolves transitive versions on every run, so the tree CI
+      # tested would never be the tree the lockfile pins.
+      - run: npm ci --no-audit --no-fund
 
       - name: tsc -b (types hold)
         run: npx tsc -b

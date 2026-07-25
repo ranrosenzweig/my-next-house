@@ -103,3 +103,75 @@ describe('share URL round trip', () => {
     expect(decoded?.factors && Object.keys(decoded.factors)).toEqual([]);
   });
 });
+
+/**
+ * A share link is written by whoever sent it, and `initialConfig` hydrates it
+ * from a `useState` initializer -- so anything thrown here escapes render and
+ * the visitor gets a blank page, not a mis-configured one.
+ *
+ * `commuteModes` shipped as a live instance of this: it was `.filter()`ed
+ * straight off the payload, so `{"s":{"commuteModes":"nope"}}` in a link threw
+ * `TypeError: ... .filter is not a function` and took the app down.
+ */
+describe('hostile share link', () => {
+  const link = (payload: unknown) =>
+    Buffer.from(JSON.stringify(payload))
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+
+  const hydrateLink = (payload: unknown) => {
+    const decoded = decodeConfig(link(payload));
+    return decoded ? hydratePartial(decoded) : DEFAULT_CONFIG;
+  };
+
+  it('survives wrong-typed fields where an array is expected', () => {
+    const config = hydrateLink({
+      s: { commuteModes: 'nope', excludedGeoids: 'no', excludedCounties: 42 },
+    });
+    expect(config.search.commuteModes).toEqual(DEFAULT_CONFIG.search.commuteModes);
+    expect(config.search.excludedGeoids).toEqual([]);
+    expect(config.search.excludedCounties).toEqual([]);
+  });
+
+  it('never throws, whatever the payload shape', () => {
+    const payloads: unknown[] = [
+      { s: null },
+      { s: 'string' },
+      { s: [1, 2, 3] },
+      { f: 'string' },
+      { f: [1, 2, 3] },
+      { f: { school_quality: null } },
+      { f: { school_quality: 'string' } },
+      { f: { school_quality: { w: 'heavy' } } },
+      { f: { school_quality: { w: Number.NaN } } },
+      [1, 2, 3],
+      'bare string',
+      42,
+    ];
+    for (const payload of payloads) {
+      expect(() => hydrateLink(payload), JSON.stringify(payload) ?? 'undefined').not.toThrow();
+    }
+  });
+
+  it('does not pollute Object.prototype through a __proto__ factor key', () => {
+    // The `if (!def) continue` guard lets `__proto__` past, because
+    // DEFAULT_CONFIG.factors.__proto__ is Object.prototype and truthy. The
+    // assignment then retargets a local object's prototype rather than adding a
+    // key -- contained, but only by accident, so pin it.
+    const raw = '{"f":{"__proto__":{"w":9},"pwned":{"w":9}},"s":{"__proto__":{"x":9}}}';
+    const encoded = Buffer.from(raw)
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    const decoded = decodeConfig(encoded);
+    if (decoded) hydratePartial(decoded);
+
+    const probe = {} as Record<string, unknown>;
+    expect(probe.w).toBeUndefined();
+    expect(probe.x).toBeUndefined();
+    expect(probe.pwned).toBeUndefined();
+  });
+});

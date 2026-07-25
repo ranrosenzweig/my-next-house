@@ -45,8 +45,11 @@ export function hydratePartial(saved: StoredConfig): AppConfig {
     const ui = { ...DEFAULT_CONFIG.ui, ...saved.ui };
     const search = { ...DEFAULT_CONFIG.search, ...saved.search };
     // Stored modes could be stale or empty; fall back rather than leave the
-    // commute factor unscoreable.
-    const modes = (search.commuteModes ?? []).filter((m) => COMMUTE_MODES.includes(m));
+    // commute factor unscoreable. Array-checked, not just null-checked: a share
+    // link controls this field, and hydratePartial runs outside any try/catch,
+    // so a non-array here throws where React cannot mount and the page is blank.
+    const stored = search.commuteModes;
+    const modes = Array.isArray(stored) ? stored.filter((m) => COMMUTE_MODES.includes(m)) : [];
     search.commuteModes = modes.length > 0 ? modes : DEFAULT_CONFIG.search.commuteModes;
     // New array fields: guard against malformed storage, since both are fed to
     // Set() and .length in the filters.
@@ -73,11 +76,23 @@ export function resetsPage(patch: Partial<AppConfig['ui']>): boolean {
 
 const SHARE_PARAM = 's';
 
-/** The initial config: a share link in the URL wins over stored config. */
+/**
+ * The initial config: a share link in the URL wins over stored config.
+ *
+ * The share path is caught the same way `hydrate` catches the stored one. This
+ * runs in a `useState` initializer, so anything thrown here escapes render and
+ * the page is blank rather than merely mis-configured -- and unlike storage,
+ * the URL is written by whoever sent the link. A hostile or truncated `?s=`
+ * falls back to stored config instead of taking the app down.
+ */
 function initialConfig(): AppConfig {
   if (typeof window === 'undefined') return DEFAULT_CONFIG;
-  const shared = decodeConfig(new URLSearchParams(window.location.search).get(SHARE_PARAM));
-  if (shared) return hydratePartial(shared);
+  try {
+    const shared = decodeConfig(new URLSearchParams(window.location.search).get(SHARE_PARAM));
+    if (shared) return hydratePartial(shared);
+  } catch {
+    /* fall through to stored config */
+  }
   return hydrate(localStorage.getItem(STORAGE_KEY));
 }
 

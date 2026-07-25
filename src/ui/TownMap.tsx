@@ -23,6 +23,37 @@ const TILES = {
 const ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
 
+/**
+ * Tooltip content as a *builder*, not an HTML string.
+ *
+ * Leaflet assigns string content with `innerHTML`, which made this the app's
+ * only injection sink: everywhere else a value reaches the DOM through React,
+ * which escapes it. Town names come from the Census and the curated CSV, so
+ * nothing hostile reaches it today -- but a name is upstream data, and this is
+ * one line either way. Given a function, Leaflet appends the returned node
+ * instead, so `textContent` keeps the name inert.
+ *
+ * A function rather than a prebuilt element because the row-hover preview
+ * re-renders the marker's own content in a second tooltip; a shared node would
+ * move to the preview and leave the marker's tooltip empty.
+ */
+const tooltipFor = (town: ScoredTown, score: number) => (): HTMLElement => {
+  const el = document.createElement('div');
+  const name = document.createElement('strong');
+  name.textContent = town.town;
+  const state = document.createElement('span');
+  state.style.opacity = '.6';
+  state.textContent = town.state;
+  el.append(
+    name,
+    ' ',
+    state,
+    document.createElement('br'),
+    `Score ${score.toFixed(2)} · coverage ${Math.round(town.coverage * 100)}%`,
+  );
+  return el;
+};
+
 function prefersDark(): boolean {
   const stamped = document.documentElement.dataset.theme;
   if (stamped === 'dark') return true;
@@ -133,11 +164,7 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
         color: '#fcfcfb',
         weight: 1.5,
       })
-        .bindTooltip(
-          `<strong>${town.town}</strong> <span style="opacity:.6">${town.state}</span><br>` +
-            `Score ${score.toFixed(2)} · coverage ${Math.round(town.coverage * 100)}%`,
-          { direction: 'top', offset: [0, -6] },
-        )
+        .bindTooltip(tooltipFor(town, score), { direction: 'top', offset: [0, -6] })
         .on('click', () => onSelectRef.current?.(town.geoid))
         .addTo(layer.current);
       markers.current.set(town.geoid, marker);
