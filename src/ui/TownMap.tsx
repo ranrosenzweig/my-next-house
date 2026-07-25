@@ -133,7 +133,21 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
   useEffect(() => {
     if (!holder.current || map.current) return;
     const dark = prefersDark();
-    map.current = L.map(holder.current, { scrollWheelZoom: false }).setView([40.85, -74.15], 9);
+    // Both flags keep a gesture that means "move the page" from being taken as
+    // "move the map": the wheel on a desktop, one finger on a phone. Measured
+    // before this, an upward swipe over the map scrolled the page 0px and
+    // panned the map 200px instead -- 380px of an 844px screen that a thumb
+    // could not get past. Two-finger pan and zoom still work, as does tapping a
+    // pin, so nothing is lost but the gesture that was ambiguous.
+    //
+    // `pointer: coarse` rather than `L.Browser.mobile`: the latter sniffs the
+    // user agent, which reports desktop under browser touch emulation, so the
+    // visual check could not see this either way it was set.
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    map.current = L.map(holder.current, {
+      scrollWheelZoom: false,
+      dragging: !coarse,
+    }).setView([40.85, -74.15], 9);
     L.tileLayer(dark ? TILES.dark : TILES.light, { attribution: ATTRIBUTION, maxZoom: 18 }).addTo(
       map.current,
     );
