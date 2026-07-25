@@ -12,7 +12,9 @@ import { describe, expect, it } from 'vitest';
 
 import { COMMUTE_SOURCE, DEFAULT_CONFIG } from '../src/core/defaultConfig';
 import { applyCommuteModes, explainExclusions, rankTowns } from '../src/core/score';
+import { decodeConfig } from '../src/core/shareUrl';
 import type { Town } from '../src/core/types';
+import { hydratePartial } from '../src/ui/useConfig';
 import { App } from '../src/ui/App';
 import { Glossary } from '../src/ui/Glossary';
 import { FactorWeights } from '../src/ui/FactorWeights';
@@ -645,4 +647,71 @@ describe('App tabs', () => {
     expect(html).toMatch(/role="tab" aria-selected="true"[^>]*>Results/);
     expect((html.match(/aria-selected="true"/g) ?? []).length).toBe(1);
   });
+});
+
+/**
+ * Every tab, rendered with a config hydrated from a hostile share link.
+ *
+ * The tests in `shareUrl.test.ts` assert that hydration does not throw, and
+ * that was not enough: a string weight passes hydration intact and throws at
+ * `spec.weight.toFixed(1)`, two components away, unmounting the app. A value
+ * is only safe once something has rendered it, so this drives the real
+ * components rather than inspecting the config.
+ */
+describeWithData('hostile share link, rendered', () => {
+  const hostile: unknown[] = [
+    { f: { school_quality: { w: '9' } } },
+    { f: { school_quality: { w: {} } } },
+    { f: { school_quality: { w: [1] } } },
+    { f: { school_quality: { w: true } } },
+    { f: { school_quality: { m: 'high' } } },
+    { f: { median_home_price: { t: 'cheap' } } },
+    { s: { excludedGeoids: [{}] } },
+    { s: { excludedCounties: [{}] } },
+    { s: { commuteModes: 'nope' } },
+    { s: { maxHomePrice: {}, minPopulation: 'lots', minCoverage: [] } },
+  ];
+
+  for (const payload of hostile) {
+    const label = JSON.stringify(payload);
+    it(`renders all three tabs for ${label}`, () => {
+      const encoded = Buffer.from(label)
+        .toString('base64')
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+      const decoded = decodeConfig(encoded);
+      const config = decoded ? hydratePartial(decoded) : DEFAULT_CONFIG;
+      const towns = rankTowns(applyCommuteModes(allTowns, config.search.commuteModes), config);
+
+      expect(() =>
+        renderToString(
+          <Results
+            towns={towns}
+            config={config}
+            exclusions={explainExclusions(allTowns, config)}
+            totalTowns={allTowns.length}
+            onWeight={noop}
+            onMin={noop}
+            onUi={noop}
+            onCommuteModes={noop}
+            onOpenSettings={noop}
+          />,
+        ),
+      ).not.toThrow();
+      expect(() => renderToString(<Glossary config={config} towns={towns} />)).not.toThrow();
+      expect(() =>
+        renderToString(
+          <Settings
+            config={config}
+            towns={allTowns}
+            onTarget={noop}
+            onSearch={noop}
+            onUi={noop}
+            onReset={noop}
+          />,
+        ),
+      ).not.toThrow();
+    });
+  }
 });

@@ -5,7 +5,7 @@ import { decodeConfig, encodeConfig } from '../core/shareUrl';
 import type { AppConfig, CommuteMode, StoredConfig } from '../core/types';
 import { COMMUTE_MODES } from '../core/types';
 
-const STORAGE_KEY = 'my-next-house/config/v1';
+export const STORAGE_KEY = 'my-next-house/config/v1';
 
 /**
  * Merge stored settings over the defaults rather than replacing them, so a
@@ -26,20 +26,36 @@ export function hydrate(stored: string | null): AppConfig {
  * Merge a partial config over the defaults. Shared by the localStorage and the
  * share-link paths, so a link and a stored config are hydrated identically.
  */
+/**
+ * A stored or shared number, or the default when it is anything else.
+ *
+ * Types are a compile-time claim about this data and nothing more: it arrives
+ * as JSON from a URL someone else wrote, or from storage a previous version
+ * may have poisoned. A string here does not throw where it is read -- it
+ * throws later, at `spec.weight.toFixed(1)` in the middle of a render, which
+ * unmounts the app.
+ */
+const finite = (v: unknown, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+
 export function hydratePartial(saved: StoredConfig): AppConfig {
   {
     const factors = { ...DEFAULT_CONFIG.factors };
     for (const [key, spec] of Object.entries(saved.factors ?? {})) {
       const base = factors[key];
       if (!base) continue; // drop factors that no longer exist
-      factors[key] = { ...base, weight: spec.weight };
+      const weight = finite(spec?.weight, base.weight);
+      factors[key] = { ...base, weight };
       if (base.mode === 'target' && spec.mode === 'target') {
-        factors[key] = { ...base, weight: spec.weight, target: spec.target };
+        factors[key] = { ...base, weight, target: finite(spec.target, base.target) };
       }
       // A cutoff saved against a factor whose mode has since changed is dropped
       // rather than carried over -- a floor means nothing on a commute.
       if (base.mode === 'higher_better' && spec.mode === 'higher_better') {
-        factors[key] = { ...base, weight: spec.weight, min: spec.min };
+        // undefined is meaningful here (no cutoff), so a bad value clears it
+        // rather than falling back to some number the user never chose.
+        const min = typeof spec.min === 'number' && Number.isFinite(spec.min) ? spec.min : undefined;
+        factors[key] = { ...base, weight, min };
       }
     }
     const ui = { ...DEFAULT_CONFIG.ui, ...saved.ui };
@@ -51,10 +67,14 @@ export function hydratePartial(saved: StoredConfig): AppConfig {
     const stored = search.commuteModes;
     const modes = Array.isArray(stored) ? stored.filter((m) => COMMUTE_MODES.includes(m)) : [];
     search.commuteModes = modes.length > 0 ? modes : DEFAULT_CONFIG.search.commuteModes;
-    // New array fields: guard against malformed storage, since both are fed to
-    // Set() and .length in the filters.
-    search.excludedGeoids = Array.isArray(search.excludedGeoids) ? search.excludedGeoids : [];
-    search.excludedCounties = Array.isArray(search.excludedCounties) ? search.excludedCounties : [];
+    // Both are fed to Set() and .length in the filters, and rendered directly
+    // as chips in Settings. Array.isArray only vouches for the container: an
+    // object *inside* the array reaches React as a child and throws "Objects
+    // are not valid as a React child", so the elements are typed too.
+    const strings = (v: unknown): string[] =>
+      Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+    search.excludedGeoids = strings(search.excludedGeoids);
+    search.excludedCounties = strings(search.excludedCounties);
     return { search, factors, ui };
   }
 }
