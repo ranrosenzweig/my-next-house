@@ -1,9 +1,13 @@
 # Secrets
 .env
 
-# Cached API pulls and generated data -- regenerable via `npm run pipeline`
+# Cached API pulls -- regenerable via `npm run pipeline`
 data/cache/
-public/data/
+
+# towns.json is generated, but committed: the deploy build runs only `vite
+# build`, so anything not in the repo 404s in production.
+public/data/*
+!public/data/towns.json
 
 # Node
 node_modules/
