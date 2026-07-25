@@ -192,4 +192,4 @@ curated row to pin it exactly.
 | `npm run pipeline` | Fetch Census + TIGERweb + merge curated data → `public/data/towns.json` |
 | `npm run dev` | Dev server |
 | `npm test` | Scoring parity + render tests |
-| `npm run build` | Typecheck and build to `dist/` |
+| `npm run build` | Check `towns.json` is present, typecheck, build to `dist/` |
