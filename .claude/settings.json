@@ -1,4 +1,22 @@
 {
+  "permissions": {
+    "allow": [
+      "PowerShell(gh pr checks 25 --watch --interval 15 2>&1 | Select-Object -Last 10; Write-Output \"WATCH_EXIT=$LASTEXITCODE\"; Write-Output \"=== final ===\"; gh pr checks 25 2>&1)",
+      "PowerShell(git checkout main 2>&1)",
+      "PowerShell(git pull --ff-only origin main 2>&1)",
+      "PowerShell(git branch -d chore/ci-hermetic-checks 2>&1)",
+      "Bash(npm audit *)",
+      "Bash(node -e \"let s='';process.stdin.on\\('data',d=>s+=d\\).on\\('end',\\(\\)=>{const v=JSON.parse\\(s\\).vulnerabilities;for\\(const [n,o] of Object.entries\\(v\\)\\){const advs=o.via.filter\\(x=>typeof x==='object'\\);console.log\\(n,'|',o.severity,'| direct:',o.isDirect,'| range',o.range\\);advs.forEach\\(a=>console.log\\('   -',a.severity,a.title\\)\\);}}\\)\")",
+      "Bash(node -e ' *)",
+      "Bash(git grep *)",
+      "Bash(npm -v)",
+      "Bash(node -e \"const p=require\\('./package.json'\\);console.log\\(JSON.stringify\\({...p.dependencies,...p.devDependencies},null,1\\)\\)\")",
+      "Bash(echo \"TSC_EXIT=$?\")",
+      "Bash(node \"C:/Users/Ran/AppData/Local/Temp/claude/c---git-ai-my-next-house/4f477df5-5187-4e82-a28c-4fe8c5ebe38a/scratchpad/tooltip-probe.mjs\")",
+      "Bash(cp \"C:/Users/Ran/AppData/Local/Temp/claude/c---git-ai-my-next-house/4f477df5-5187-4e82-a28c-4fe8c5ebe38a/scratchpad/tooltip-probe.mjs\" scratch-tooltip-probe.mjs)",
+      "Bash(node scratch-tooltip-probe.mjs)"
+    ]
+  },
   "enabledPlugins": {
     "typescript-lsp@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true
