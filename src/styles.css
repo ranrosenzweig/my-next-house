@@ -655,6 +655,13 @@ button.action:hover { background: var(--accent-wash); }
      reached past the cell would be neither painted nor tappable. The header row
      takes the extra height instead. */
   .sort-button { display: block; padding: 14px 0; }
+  /* The caret rests at zero opacity and appears on hover, which a touch screen
+     never delivers: every column but the sorted one looked inert, though tapping
+     any header has always worked. It rests visible here instead -- quieter than
+     the 0.45 it takes under a cursor, since this is a standing state rather than
+     a response to pointing at something. The space was always reserved, so
+     nothing moves. */
+  .sort-caret { opacity: 0.3; }
 
   /* Leaflet's own `.leaflet-touch .leaflet-bar a` sets 30px and out-specifies a
      plain class selector. These are the way to zoom now that one finger scrolls
