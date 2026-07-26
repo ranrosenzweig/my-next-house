@@ -126,6 +126,25 @@ export function writeStored(config: AppConfig): void {
 }
 
 /**
+ * A first visit on a phone starts at 10 rows rather than 50.
+ *
+ * The table is what a re-rank costs: measured on a mid-range phone, one weight
+ * change takes 145ms at 50 rows and 44ms at 10, the same 1,850 towns scored
+ * either way. The work is the browser laying out and painting 50 rows x 14
+ * columns, so the only lever that moves it is rendering fewer of them.
+ *
+ * It is a starting point, not a cap -- the "Show" control still offers 50 and
+ * 100, and a stored config or a share link wins over it, so nobody's choice is
+ * overridden. Keyed on the pointer, like the touch sizing in the stylesheet.
+ */
+const PHONE_ROWS = 10;
+
+function initialRowsPerPage(): number {
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  return coarse ? PHONE_ROWS : DEFAULT_CONFIG.ui.rowsPerPage;
+}
+
+/**
  * The initial config: a share link in the URL wins over stored config.
  *
  * The share path is caught the same way `hydrate` catches the stored one. This
@@ -142,7 +161,9 @@ export function initialConfig(): AppConfig {
   } catch {
     /* fall through to stored config */
   }
-  return hydrate(readStored());
+  const stored = readStored();
+  if (stored) return hydrate(stored);
+  return { ...DEFAULT_CONFIG, ui: { ...DEFAULT_CONFIG.ui, rowsPerPage: initialRowsPerPage() } };
 }
 
 export function useConfig() {

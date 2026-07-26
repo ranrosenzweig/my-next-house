@@ -53,21 +53,37 @@ export function App() {
       .catch((e: Error) => setError(e.message));
   }, []);
 
+  // Modes collapse to a single commute figure before scoring. Its own memo
+  // because both consumers below need it and it only depends on the modes: it
+  // ran twice per weight change when each did its own pass, which is a second
+  // sweep of 1,850 towns for a result that had not changed.
+  const withModes = useMemo(
+    () => (data ? applyCommuteModes(data.towns, config.search.commuteModes) : []),
+    [data, config.search.commuteModes],
+  );
+
   // Scoring runs here, in the browser, so a weight or mode change re-ranks
-  // immediately. Modes collapse to a single commute figure before scoring.
+  // immediately.
+  //
+  // Keyed on the two slices the scorer actually reads -- `activeFilters` takes
+  // `search` and `factors`, `composite` takes `factors`, and neither touches
+  // `ui`. Keyed on the whole config, sorting a column or turning a page re-ran
+  // the scorer over 1,850 towns and handed back a new object for every one of
+  // them, which also defeated the row memo downstream: browsing paid the price
+  // of re-scoring. Anything the scorer starts reading from `ui` has to be added
+  // here.
   const ranked = useMemo(
-    () => (data ? rankTowns(applyCommuteModes(data.towns, config.search.commuteModes), config) : []),
-    [data, config],
+    () => rankTowns(withModes, config),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [withModes, config.search, config.factors],
   );
 
   // Attributed against the same pre-filter set the ranking starts from, so the
-  // callout's total and the table's count reconcile.
+  // callout's total and the table's count reconcile. Same slices, same reason.
   const exclusions = useMemo(
-    () =>
-      data
-        ? explainExclusions(applyCommuteModes(data.towns, config.search.commuteModes), config)
-        : null,
-    [data, config],
+    () => (data ? explainExclusions(withModes, config) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, withModes, config.search, config.factors],
   );
 
   return (
@@ -118,18 +134,26 @@ export function App() {
         </div>
       )}
 
-      {data && tab === 'results' && (
-        <Results
-          towns={ranked}
-          config={config}
-          exclusions={exclusions}
-          totalTowns={data.towns.length}
-          onWeight={setWeight}
-          onMin={setMin}
-          onUi={setUi}
-          onCommuteModes={setCommuteModes}
-          onOpenSettings={() => setTab('settings')}
-        />
+      {/* Hidden rather than unmounted, alone among the three. Unmounting it took
+          the Leaflet map with it, so every return from Settings rebuilt the map
+          from scratch -- tile layer, 50 markers, fitBounds -- which measured
+          ~600ms of a ~1s tab switch on a mid-range phone, and lost wherever the
+          map had been panned to. The other two tabs are cheap and stay
+          conditional, so this costs one hidden subtree, not three. */}
+      {data && (
+        <div hidden={tab !== 'results'}>
+          <Results
+            towns={ranked}
+            config={config}
+            exclusions={exclusions}
+            totalTowns={data.towns.length}
+            onWeight={setWeight}
+            onMin={setMin}
+            onUi={setUi}
+            onCommuteModes={setCommuteModes}
+            onOpenSettings={() => setTab('settings')}
+          />
+        </div>
       )}
       {/* Given the ranked set, so coverage and the peer count are the real ones
           the scorer used rather than a description of them. */}
