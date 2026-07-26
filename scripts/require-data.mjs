@@ -13,6 +13,14 @@
  *
  * Parsing rather than stat-ing, because a truncated or half-written file is
  * the same outage with a more confusing error.
+ *
+ * It checks the shape as well as the presence, because committing the dataset
+ * moved it outside the pipeline's own validation: CI is hermetic and never
+ * regenerates it, so between a bad file and production stands only this. A
+ * guard that accepts `{"towns":[{}]}` is not a guard -- it was measured doing
+ * exactly that, and the build passed. The checks below are structural on
+ * purpose; whether the *numbers* are right is what `/verify-source` and
+ * `data/curated/towns.csv` are for, and neither can run without a network.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -34,6 +42,50 @@ try {
   fail(err.code === 'ENOENT' ? 'Missing town dataset:' : `Unreadable town dataset (${err.message}):`);
 }
 
+/**
+ * NJ has 563 county subdivisions and NY 1,287 places, so a healthy build sits
+ * near 1,850. The floor is deliberately far below that rather than exact: it is
+ * here to catch a truncated or half-regenerated file, not to break every time
+ * the Census redraws a boundary.
+ */
+const MIN_TOWNS = 1000;
+
 if (!Array.isArray(towns) || towns.length === 0) fail('Town dataset holds no towns:');
+
+if (towns.length < MIN_TOWNS) {
+  fail(`Town dataset holds only ${towns.length} towns, expected at least ${MIN_TOWNS}:`);
+}
+
+/** The fields the app keys on and scores from; without them a row is scenery. */
+const malformed = towns.findIndex(
+  (t) =>
+    !t ||
+    typeof t.geoid !== 'string' ||
+    typeof t.town !== 'string' ||
+    typeof t.values !== 'object' ||
+    t.values === null,
+);
+if (malformed !== -1) {
+  fail(`Town dataset row ${malformed} is missing geoid, town, or values:`);
+}
+
+/**
+ * Missing is never zero here, so a measurement is a number or it is null. A
+ * string that survived a hand edit would score as NaN and rank the town last
+ * without ever looking wrong in the file.
+ */
+const badValue = [];
+for (const [i, t] of towns.entries()) {
+  for (const [k, v] of Object.entries(t.values)) {
+    if (v !== null && (typeof v !== 'number' || !Number.isFinite(v))) {
+      badValue.push(`row ${i} (${t.town}) ${k} = ${JSON.stringify(v)}`);
+      break;
+    }
+  }
+  if (badValue.length > 2) break;
+}
+if (badValue.length > 0) {
+  fail(`Town dataset holds values that are neither a number nor null:\n    ${badValue.join('\n    ')}`);
+}
 
 console.log(`towns.json ok — ${towns.length} towns`);
