@@ -59,6 +59,11 @@ export function hydratePartial(saved: StoredConfig): AppConfig {
       }
     }
     const ui = { ...DEFAULT_CONFIG.ui, ...saved.ui };
+    // `query` is the one ui field a string method is called on
+    // (`query.trim()` in Results), so a stale or hand-edited value of the wrong
+    // type throws mid-render. The rest are numbers used in arithmetic, which
+    // degrade to NaN and an empty page rather than a crash.
+    if (typeof ui.query !== 'string') ui.query = DEFAULT_CONFIG.ui.query;
     const search = { ...DEFAULT_CONFIG.search, ...saved.search };
     // Stored modes could be stale or empty; fall back rather than leave the
     // commute factor unscoreable. Array-checked, not just null-checked: a share
@@ -97,6 +102,30 @@ export function resetsPage(patch: Partial<AppConfig['ui']>): boolean {
 const SHARE_PARAM = 's';
 
 /**
+ * Reading or writing `localStorage` can *throw* rather than return null, where
+ * storage is blocked: Safari with "Block All Cookies", enterprise policy, a
+ * partitioned third-party frame. Unguarded, that throw lands in the `useState`
+ * initializer below and the visitor gets an error screen with no way out --
+ * the reload it offers re-enters the same failure. Losing persistence is the
+ * right degradation; losing the app is not.
+ */
+function readStored(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function writeStored(config: AppConfig): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+  } catch {
+    /* the search still works this session, it just will not be remembered */
+  }
+}
+
+/**
  * The initial config: a share link in the URL wins over stored config.
  *
  * The share path is caught the same way `hydrate` catches the stored one. This
@@ -105,7 +134,7 @@ const SHARE_PARAM = 's';
  * the URL is written by whoever sent the link. A hostile or truncated `?s=`
  * falls back to stored config instead of taking the app down.
  */
-function initialConfig(): AppConfig {
+export function initialConfig(): AppConfig {
   if (typeof window === 'undefined') return DEFAULT_CONFIG;
   try {
     const shared = decodeConfig(new URLSearchParams(window.location.search).get(SHARE_PARAM));
@@ -113,14 +142,14 @@ function initialConfig(): AppConfig {
   } catch {
     /* fall through to stored config */
   }
-  return hydrate(localStorage.getItem(STORAGE_KEY));
+  return hydrate(readStored());
 }
 
 export function useConfig() {
   const [config, setConfig] = useState<AppConfig>(initialConfig);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+    writeStored(config);
   }, [config]);
 
   // Keep the URL a shareable snapshot of the search. Only the scoring config

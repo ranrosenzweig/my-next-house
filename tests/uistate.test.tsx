@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../src/core/defaultConfig';
 import type { AppConfig } from '../src/core/types';
 import { FactorWeights } from '../src/ui/FactorWeights';
-import { hydrate, resetsPage } from '../src/ui/useConfig';
+import { hydrate, initialConfig, resetsPage, writeStored } from '../src/ui/useConfig';
 
 const STORAGE_KEY = 'my-next-house/config/v1';
 const noop = () => {};
@@ -107,5 +107,58 @@ describe('resetsPage: only a change to the listed rows returns to page 1', () =>
     // the row they were on.
     expect(resetsPage({ weightsOpen: false })).toBe(false);
     expect(resetsPage({ page: 4 })).toBe(false);
+  });
+});
+
+/**
+ * Where storage is blocked -- Safari with "Block All Cookies", enterprise
+ * policy, a partitioned third-party frame -- `localStorage` access *throws*
+ * rather than returning null. That used to reach the `useState` initializer and
+ * take the whole app down: the error boundary caught it, but the reload it
+ * offers re-enters the same failure, so the visitor could not get past it.
+ *
+ * Losing persistence is the acceptable outcome here. Losing the app is not.
+ */
+describe('storage that throws instead of storing', () => {
+  const deny = () => {
+    throw new DOMException('The operation is insecure.', 'SecurityError');
+  };
+
+  const withDeniedStorage = (fn: () => void) => {
+    const real = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    const stub = { getItem: deny, setItem: deny, removeItem: deny, clear: deny, key: deny, length: 0 };
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: () => stub });
+    try {
+      fn();
+    } finally {
+      if (real) Object.defineProperty(globalThis, 'localStorage', real);
+    }
+  };
+
+  it('still produces a usable config instead of throwing', () => {
+    withDeniedStorage(() => {
+      expect(() => localStorage.getItem(STORAGE_KEY)).toThrow(); // the stub is live
+      // The real function the useState initializer calls -- the read inside it
+      // is what used to throw and unmount the app.
+      expect(initialConfig()).toEqual(DEFAULT_CONFIG);
+    });
+  });
+
+  it('does not throw when persisting to storage that refuses writes', () => {
+    withDeniedStorage(() => {
+      expect(() => localStorage.setItem(STORAGE_KEY, '{}')).toThrow(); // the stub is live
+      // The persist effect calls this on every config change; a refused write
+      // must not surface, or the app unmounts on the first slider drag.
+      expect(() => writeStored(DEFAULT_CONFIG)).not.toThrow();
+    });
+  });
+});
+
+describe('a ui slice of the wrong type', () => {
+  it('replaces a non-string query rather than letting Results call .trim() on it', () => {
+    // `ui` is not reachable from a share link, but it is read back from storage
+    // that a previous version -- or a hand edit -- may have left malformed.
+    const saved = JSON.stringify({ ui: { query: 42 } });
+    expect(hydrate(saved).ui.query).toBe(DEFAULT_CONFIG.ui.query);
   });
 });
