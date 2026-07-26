@@ -152,7 +152,19 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
       map.current,
     );
     layer.current = L.layerGroup().addTo(map.current);
+
+    // The Results tab is hidden rather than unmounted, so this container spends
+    // time at zero size. Leaflet caches the size it last measured, and a window
+    // resize while hidden caches 0x0 -- the map then comes back blank until
+    // something invalidates it. Re-measuring whenever the box changes covers
+    // that and ordinary window resizes with the same three lines.
+    const resize = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) map.current?.invalidateSize();
+    });
+    resize.observe(holder.current);
+
     return () => {
+      resize.disconnect();
       map.current?.remove();
       map.current = null;
     };
