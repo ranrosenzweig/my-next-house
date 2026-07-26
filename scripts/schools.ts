@@ -52,7 +52,10 @@ async function download(file: string, url: string): Promise<string> {
   const path = join('data', 'cache', file);
   if (!existsSync(path)) {
     const res = await fetch(url, { headers: UA });
-    if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+    // Host and status, never the full URL: these connectors carry keys in the
+    // query string (see pipeline.ts), and a URL in an error message is how a
+    // key reaches a log. EDFacts needs no key, but the next connector might.
+    if (!res.ok) throw new Error(`${new URL(url).host} ${file} -> HTTP ${res.status}`);
     writeFileSync(path, Buffer.from(await res.arrayBuffer()));
   }
   return readFileSync(path, 'utf8');
