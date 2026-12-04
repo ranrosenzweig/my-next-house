@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fetchPropertyTaxRates } from '../scripts/propertyTax';
+import { acsEffectiveRate, fetchPropertyTaxRates } from '../scripts/propertyTax';
 
 type Row = { geoid: string; town: string; county: string | null; state: 'NJ' | 'NY' };
 const njn = (geoid: string, town: string, county: string): Row => ({ geoid, town, county, state: 'NJ' });
@@ -76,5 +76,17 @@ describe('fetchPropertyTaxRates', () => {
       { geoid: 'ny', town: 'Tarrytown', county: 'Westchester County', state: 'NY' },
     ]);
     expect(byGeoid.has('ny')).toBe(false);
+  });
+});
+
+describe('acsEffectiveRate', () => {
+  it('divides aggregate taxes by aggregate value, rescaled to the NJ truth', () => {
+    // Livingston ACS aggregates give 2.00% raw; the state's exact rate is 2.035.
+    expect(acsEffectiveRate(2_000_000, 100_000_000)).toBe(2.052);
+  });
+
+  it('is null, never zero, when ACS has no aggregate', () => {
+    expect(acsEffectiveRate(0, 0)).toBeNull();
+    expect(acsEffectiveRate(null, 5e8)).toBeNull();
   });
 });

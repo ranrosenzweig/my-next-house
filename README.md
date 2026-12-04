@@ -1,7 +1,7 @@
 # my-next-house
 
 Ranks NJ and NY towns against your own weighted criteria — schools, community,
-commute, price, property tax, walkability, recreation, healthcare — to narrow
+commute, price, property tax, walkability, green space, healthcare — to narrow
 down where to buy.
 
 It is a **town finder**, not a listing scraper. Zillow and Realtor.com prohibit
@@ -55,9 +55,9 @@ Census key stays in Node and never reaches the bundle.
 | Commute — train | GTFS (NJT, Metro-North, LIRR, PATH) | measured — 100% |
 | Commute — bus | GTFS (NJ Transit only) | measured — NJ-focused |
 | Commute — car | distance estimate, not routed | **estimate** |
-| Property tax rate | NJ Div. of Taxation 2024 effective rates | measured — 92% of NJ, NY not covered |
+| Property tax rate | NJ Div. of Taxation 2024 effective rates; NY from Census ACS | measured — NJ exact, NY validated ±0.18 pts |
 | Walkable amenities | OpenStreetMap POIs within 1.5 km | measured — commutable region only (37%) |
-| Recreation | OpenStreetMap parks/playgrounds within 3 km | measured — commutable region only (36%) |
+| Green space | OpenStreetMap park and protected-area hectares within 3 km | measured — commutable region only (36%) |
 | Jewish community | Berman Jewish DataBank | **curated — no API exists** |
 | Healthcare | CMS Care Compare + RWJF rankings | **curated — pending** |
 
@@ -168,17 +168,39 @@ rather than on Grove Street.
 Coverage: POIs are only fetched inside four commutable-region boxes (north and
 central NJ, Westchester/Rockland/Putnam, Long Island). A town whose radius is
 not wholly inside them is left **null**, not 0, for both this factor and
-recreation — it was never queried, and a 0 would rank it as the least walkable
+green space — it was never queried, and a 0 would rank it as the least walkable
 town. That drops ~130 distant towns (upstate NY, the shore, South Jersey) below
 the coverage floor, which is the honest result.
 
-### Recreation
+### Green space
 
-Parks, playgrounds, gardens, nature reserves, and sports/recreation grounds
-whose centre is within 3 km of the town centroid — wider than the walkable
-radius, since a park is somewhere you cross town for. Parks are OSM polygons,
-so the query takes ways and relations, not just nodes. Cross-Hudson features
-are excluded, as for amenities.
+**Hectares** of park, garden, playground, nature reserve, and public protected
+area within 3 km of the town centroid — wider than the walkable radius, since a
+park is somewhere you cross town for.
+
+It measures area, not a count. Counting mapped features was tried first and
+measured density instead: every pocket playground counted the same as a state
+forest, so Union City scored 412 and Kinnelon, surrounded by forest, 7. The
+count correlated −0.57 with commute time — it was ranking how urban a town is.
+
+| | Feature count (rejected) | Hectares |
+|---|---|---|
+| Spearman vs commute | −0.57 | −0.09 |
+| Spearman vs walkable amenities | 0.49 | 0.07 |
+| Kinnelon / Union City | 7 / 412 | 653 / 113 |
+
+Area is sampled: a 150 m grid inside the circle, each point tested against the
+OSM polygons, so overlapping parks count once and a forest centred 5 km away
+still counts for the part inside the circle. Big parks are multipolygon
+relations; an even-odd test over all their segments avoids stitching rings.
+State forests are often tagged only `boundary=protected_area` — without them
+Bloomingdale, which sits inside Norvin Green State Forest, measured 0 ha — so
+public protected areas are included and `access=private|no` ones are not.
+Points across the Hudson are skipped, as for amenities.
+
+Known limits: OSM's park mapping is uneven, so a few towns read low where parks
+are unmapped (Montvale 5 ha). Meadowlands wetlands count as reserve, which lifts
+Kearny (752 ha) on land that is open but not much used.
 
 ### Property tax
 
@@ -186,8 +208,30 @@ The NJ Division of Taxation's **effective** rate, extracted from its annual PDF
 into [`data/curated/nj_effective_tax_rates_2024.csv`](data/curated/nj_effective_tax_rates_2024.csv)
 (refresh steps are in the file's header). The general rate is not used: it is
 per $100 of *assessed* value, and towns assess at different fractions of market,
-so it ranks them wrong. New York has no comparable single rate, so NY towns are
-null and the factor renormalises away for them.
+so it ranks them wrong.
+
+New York has no comparable single rate: county, town, village, and school levies
+stack, and hamlets such as Hewlett are not taxing units at all. NY towns use
+Census ACS instead — **aggregate** real-estate taxes paid (B25090) over
+**aggregate** owner-occupied home value (B25082), which covers every Census place
+by GEOID. Validated on NJ against the exact state rates, towns of 5,000+:
+
+| Method | Pearson | Spearman | Mean error |
+|---|---|---|---|
+| ACS median taxes / median value | — | — | **rejected** |
+| ACS aggregate taxes / aggregate value | 0.876 | 0.894 | 0.18 pts |
+
+The median version was rejected outright: ACS top-codes median taxes at
+"$10,000+" in 552 towns — the expensive ones — so its "rate" became $10,001
+divided by home value and ranked pricier towns as cheaper to tax (Scarsdale
+0.59%, Livingston 1.34% against a true 2.04%). ACS runs about 2.6% low against
+the NJ truth, so NY rates are rescaled by that ratio rather than handed a small
+advantage by method alone. The NJ state table stays authoritative where it exists.
+
+Known limit: co-op owners pay property tax inside their maintenance charge, so
+ACS sees little tax against the full home value, and co-op-heavy places read
+low — Manhattan 0.69%, Great Neck Plaza 1.11%. The NJ check shows the same
+pattern: Audubon Park, an all-co-op borough, read 1.93% against a true 6.86%.
 
 ### Why Jewish community is hand-curated
 

@@ -217,10 +217,10 @@ nav.tabs button[aria-selected='true'] { color: var(--text-primary); border-botto
 table { width: 100%; min-width: 1100px; border-collapse: collapse; table-layout: fixed; }
 th, td { text-align: left; padding: 7px 6px; white-space: nowrap; }
 /* The clip stays on the header row and comes off the body. A header is a label
-   whose full text is on the `title` and in the Glossary, so trimming "Recreation"
-   costs a reader nothing; a value is the datum itself. Budgeting every column to
-   its header instead ("Recreation" wants 93px against its values' 34px) would
-   need a 1320px table and put a 1366 laptop into horizontal scroll. */
+   whose full text is on the `title` and in the Glossary, so trimming a long
+   header costs a reader nothing; a value is the datum itself. Budgeting every
+   column to its header instead (a long header wanted 93px against its values'
+   34px) would need a 1320px table and put a 1366 laptop into horizontal scroll. */
 thead th {
   font-size: 11px; font-weight: 600; color: var(--text-muted);
   text-transform: uppercase; letter-spacing: 0.03em;
