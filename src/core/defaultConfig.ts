@@ -70,7 +70,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       label: 'Property tax rate', short: 'Tax',
       description:
         'Yearly property tax as a percentage of home value — the recurring cost of owning, on top of the price.',
-      source: 'NJ Div. of Taxation 2024 — effective rate, validated exact; NY not covered',
+      source: 'NJ Div. of Taxation 2024 (exact); NY from Census ACS, validated ±0.18 pts',
       verified: '2026-07-22',
     },
     amenity_count: {
@@ -80,12 +80,12 @@ export const DEFAULT_CONFIG: AppConfig = {
         'How many shops, restaurants, and services sit within a short walk of the town centre — a proxy for walkable daily life.',
       source: 'OpenStreetMap — places within 1.5 km of the centre',
     },
-    recreation_count: {
+    park_hectares: {
       mode: 'higher_better', weight: 1,
-      label: 'Recreation facilities', short: 'Recreation',
+      label: 'Green space', short: 'Parks',
       description:
-        'Parks and playgrounds within a few kilometres of the centre — access to green and play space.',
-      source: 'OpenStreetMap — parks and playgrounds within 3 km of the centre',
+        'How much park and nature reserve lies within a few kilometres of the centre — room to walk, play, and get outside.',
+      source: 'OpenStreetMap — hectares of park within 3 km of the centre',
     },
     healthcare_index: {
       mode: 'higher_better', weight: 1,
@@ -125,7 +125,7 @@ export const COMMUTE_SOURCE: Record<
 export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
   school_quality: (v) => `${v.toFixed(0)}%`,
   amenity_count: (v) => v.toFixed(0),
-  recreation_count: (v) => v.toFixed(0),
+  park_hectares: (v) => `${v.toFixed(0)} ha`,
   jewish_community: (v) => `${v.toFixed(0)}%`,
   commute_minutes: (v) => `${v.toFixed(0)} min`,
   // Grouped, so a $1M town reads "$1,000k" rather than "$1000k" -- with the
@@ -150,7 +150,7 @@ export const FACTOR_CUTOFF: Record<string, { suffix: string; step: number; scale
   school_quality: { suffix: '%', step: 5, scale: 1 },
   jewish_community: { suffix: '%', step: 5, scale: 1 },
   amenity_count: { suffix: '', step: 10, scale: 1 },
-  recreation_count: { suffix: '', step: 5, scale: 1 },
+  park_hectares: { suffix: 'ha', step: 25, scale: 1 },
   healthcare_index: { suffix: '', step: 0.5, scale: 1 },
   household_income: { suffix: 'K', step: 10, scale: 1000 },
   insured_rate: { suffix: '%', step: 1, scale: 1 },

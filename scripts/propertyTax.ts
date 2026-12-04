@@ -56,6 +56,28 @@ function parseDistrict(raw: string): { base: string; isCity: boolean } {
   return { base: m ? raw.slice(0, m.index).trim() : raw.trim(), isCity: m?.[1]?.toLowerCase() === 'city' };
 }
 
+/**
+ * New York: effective rate from Census ACS, aggregate real-estate taxes paid
+ * (B25090) over aggregate owner-occupied home value (B25082), per Census place.
+ *
+ * NY has no single published rate -- county, town, village, and school levies
+ * stack, and hamlets like Hewlett are not taxing units at all -- while ACS
+ * covers every place by GEOID. Validated on NJ against the Division of
+ * Taxation's exact rates, towns of 5,000+: Pearson 0.876, mean error 0.18 pts.
+ *
+ * AGGREGATES, never medians: ACS median taxes paid (B25103) is top-coded at
+ * "$10,000+" in 552 towns -- the expensive ones -- so the median "rate" became
+ * $10,001 / home value and ranked pricier towns as lower-tax (Scarsdale 0.59%).
+ *
+ * ACS runs slightly low against the NJ truth; the median NJ ratio rescales it
+ * so NY towns are not favoured by the method alone.
+ */
+export const ACS_TAX_SCALE = 1.026;
+export function acsEffectiveRate(aggregateTax: number | null, aggregateValue: number | null): number | null {
+  if (!aggregateTax || !aggregateValue || aggregateTax <= 0 || aggregateValue <= 0) return null;
+  return Math.round(((100 * aggregateTax) / aggregateValue) * ACS_TAX_SCALE * 1000) / 1000;
+}
+
 export interface TaxResult {
   /** Town GEOID -> effective tax rate (percent of true market value). */
   byGeoid: Map<string, number>;

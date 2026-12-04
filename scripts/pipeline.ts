@@ -15,8 +15,8 @@ import type { Measure, Town } from '../src/core/types';
 import { fetchAmenityCounts } from './amenities';
 import { fetchCommuteMinutes } from './commute';
 import { parseCsv, splitRow } from './csv';
-import { fetchPropertyTaxRates } from './propertyTax';
-import { fetchRecreationCounts } from './recreation';
+import { acsEffectiveRate, fetchPropertyTaxRates } from './propertyTax';
+import { fetchParkHectares } from './recreation';
 import { fetchSchoolQuality } from './schools';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -108,6 +108,8 @@ interface CensusRow {
   population: Measure;
   household_income: Measure;
   insured_rate: Measure;
+  /** NY only: ACS-derived effective tax rate. NJ uses the state's exact table. */
+  acs_tax_rate: Measure;
 }
 
 /**
@@ -122,6 +124,11 @@ async function fetchState(state: StateCode): Promise<CensusRow[]> {
   const { label } = geography(state);
   const detail = await fetchCensus(DETAIL, 'NAME,B01003_001E,B19013_001E', state, `acs_${state}_${label}_detail`);
   const subject = await fetchCensus(SUBJECT, 'NAME,S2701_C03_001E', state, `acs_${state}_${label}_insured`);
+  const taxRates = new Map<string, Measure>();
+  if (state === 'NY') {
+    const tax = await fetchCensus(DETAIL, 'NAME,B25090_001E,B25082_001E', state, `acs_${state}_${label}_tax`);
+    for (const row of tax.slice(1)) taxRates.set(geoidFrom(row, 3), acsEffectiveRate(toNumber(row[1]), toNumber(row[2])));
+  }
 
   // Geography columns follow the requested variables: NAME + 2 vars = index 3.
   const insuredByGeoid = new Map<string, Measure>();
@@ -138,6 +145,7 @@ async function fetchState(state: StateCode): Promise<CensusRow[]> {
         population: toNumber(row[1]),
         household_income: toNumber(row[2]),
         insured_rate: insuredByGeoid.get(geoid) ?? null,
+        acs_tax_rate: taxRates.get(geoid) ?? null,
       };
     })
     // "County subdivisions not defined" placeholders carry no people.
@@ -392,7 +400,7 @@ async function main() {
   const schools = await fetchSchoolQuality(located);
   const commute = await fetchCommuteMinutes(located);
   const amenities = await fetchAmenityCounts(located);
-  const recreation = await fetchRecreationCounts(located);
+  const parks = await fetchParkHectares(located);
   const tax = fetchPropertyTaxRates(census);
 
   let zhviHits = 0;
@@ -429,11 +437,11 @@ async function main() {
     const walkable = amenities.byTown.get(row.geoid);
     if (walkable !== undefined) values.amenity_count = walkable;
 
-    const recreationCount = recreation.byTown.get(row.geoid);
-    if (recreationCount !== undefined) values.recreation_count = recreationCount;
+    const parkHa = parks.byTown.get(row.geoid);
+    if (parkHa !== undefined) values.park_hectares = parkHa;
 
-    const taxRate = tax.byGeoid.get(row.geoid);
-    if (taxRate !== undefined) values.effective_tax_rate = taxRate;
+    const taxRate = tax.byGeoid.get(row.geoid) ?? row.acs_tax_rate;
+    if (taxRate !== null) values.effective_tax_rate = taxRate;
 
     return {
       geoid: row.geoid,
@@ -468,10 +476,10 @@ async function main() {
     `bus ${pct(towns, 'commute_bus')}, car ${pct(towns, 'commute_car')}`);
   console.log(`amenities: ${amenities.poiCount.toLocaleString()} walkable POIs, ` +
     `${pct(towns, 'amenity_count')} of towns scored`);
-  console.log(`recreation:${recreation.poiCount.toLocaleString()} rec features, ` +
-    `${pct(towns, 'recreation_count')} of towns scored`);
+  console.log(`parks:     ${parks.parkCount.toLocaleString()} park polygons, ` +
+    `${pct(towns, 'park_hectares')} of towns scored`);
   console.log(`tax:       ${tax.matched} NJ towns matched an effective rate ` +
-    `(${pct(towns, 'effective_tax_rate')} of all), ${tax.ambiguousDropped} name+county collisions dropped`);
+    `(${pct(towns, 'effective_tax_rate')} of all incl. NY from ACS), ${tax.ambiguousDropped} name+county collisions dropped`);
   for (const w of warnings) console.warn(`  WARN: ${w}`);
   console.log(`wrote      ${OUT}`);
 }
