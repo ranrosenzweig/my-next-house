@@ -178,6 +178,13 @@ nav.tabs button[aria-selected='true'] { color: var(--text-primary); border-botto
 /* Endpoints sit either side of the ramp; no fixed gap to keep in sync. */
 .legend-end { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .leaflet-tooltip { font: inherit; font-size: 12px; }
+/* Leaflet's attribution is a fixed white box; on the dark basemap it glared.
+   Themed tokens, so it follows the map in both directions. */
+.leaflet-container .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--text-secondary);
+}
+.leaflet-container .leaflet-control-attribution a { color: var(--meter); }
 
 /* --- controls row: filters sit in one row above the results ---------------- */
 .controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }

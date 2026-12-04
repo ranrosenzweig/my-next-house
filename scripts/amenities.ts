@@ -35,7 +35,7 @@ const SHOPS = 'supermarket|bakery|greengrocer|butcher';
  * Together these cover north and central NJ, Westchester, Rockland, and Long
  * Island -- everywhere a town can plausibly commute to Manhattan from.
  */
-const BOXES = [
+export const BOXES = [
   '40.60,-74.80,41.30,-73.90', // north NJ
   '40.05,-75.20,40.65,-74.00', // central NJ, down to Princeton
   '40.85,-74.10,41.45,-73.35', // Westchester, Rockland, Putnam
@@ -43,6 +43,25 @@ const BOXES = [
 ] as const;
 
 export const WALK_KM = 1.5;
+
+/**
+ * True when a radius around a point lies inside the fetched boxes, so a count
+ * there is a measurement. A town outside them was never queried; counting it
+ * would store 0 for "unknown", and that scores as the worst town instead of
+ * dropping the factor. Checks the 9 points of the radius's bounding square,
+ * which is conservative: a town near an edge drops out rather than undercounting.
+ */
+export function insideBoxes(lat: number, lon: number, km: number): boolean {
+  const dLat = km / 111;
+  const dLon = km / (111 * Math.cos((lat * Math.PI) / 180));
+  const boxes = BOXES.map((b) => b.split(',').map(Number) as [number, number, number, number]);
+  for (const y of [lat - dLat, lat, lat + dLat]) {
+    for (const x of [lon - dLon, lon, lon + dLon]) {
+      if (!boxes.some(([s, w, n, e]) => y >= s && y <= n && x >= w && x <= e)) return false;
+    }
+  }
+  return true;
+}
 
 interface Poi { lat: number; lon: number }
 
@@ -152,6 +171,7 @@ export async function fetchAmenityCounts(
   const byTown = new Map<string, number>();
   for (const town of towns) {
     if (town.lat === null || town.lon === null) continue;
+    if (!insideBoxes(town.lat, town.lon, WALK_KM)) continue;
     const townWest = westOfHudson(town.lat, town.lon);
     const baseLat = Math.floor(town.lat / CELL);
     const baseLon = Math.floor(town.lon / CELL);

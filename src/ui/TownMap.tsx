@@ -14,14 +14,19 @@ const RAMP = ['#9ec5f4', '#5598e7', '#2a78d6', '#1c5cab', '#0d366b'] as const;
 const bucket = (score: number): number =>
   Math.min(RAMP.length - 1, Math.max(0, Math.floor((score / 10) * RAMP.length)));
 
-/** Light and dark basemaps so the map is legible in both themes. */
+/**
+ * Light and dark basemaps so the map is legible in both themes: Esri's gray
+ * canvas, a base layer plus a labels overlay. Keyless. CARTO's basemaps were
+ * used before, but now serve an "API KEY REQUIRED" image for every request,
+ * and OSM's own tile servers block app traffic. Esri's path is {y}/{x}, not {x}/{y}.
+ */
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
 const TILES = {
-  light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  light: [`${ESRI}/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`, `${ESRI}/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`],
+  dark: [`${ESRI}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, `${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`],
 } as const;
 
-const ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const ATTRIBUTION = 'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
 
 /**
  * Tooltip content as a *builder*, not an HTML string.
@@ -148,9 +153,10 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
       scrollWheelZoom: false,
       dragging: !coarse,
     }).setView([40.85, -74.15], 9);
-    L.tileLayer(dark ? TILES.dark : TILES.light, { attribution: ATTRIBUTION, maxZoom: 18 }).addTo(
-      map.current,
-    );
+    const [base, labels] = dark ? TILES.dark : TILES.light;
+    // Gray canvas tiles stop at zoom 16.
+    L.tileLayer(base, { attribution: ATTRIBUTION, maxZoom: 16 }).addTo(map.current);
+    L.tileLayer(labels, { maxZoom: 16 }).addTo(map.current);
     layer.current = L.layerGroup().addTo(map.current);
 
     // The Results tab is hidden rather than unmounted, so this container spends

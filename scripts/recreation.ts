@@ -21,6 +21,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { BOXES, insideBoxes } from './amenities';
+
 const UA = { 'User-Agent': 'my-next-house/0.1 (personal research)' };
 const CACHE = join('data', 'cache');
 
@@ -33,13 +35,8 @@ const MIRRORS = [
  *  would swamp genuine parks with sports-facility noise. */
 const RECREATION = 'park|playground|garden|nature_reserve|dog_park|sports_centre|recreation_ground';
 
-/** Same commutable-region boxes the amenity connector uses. */
-const BOXES = [
-  '40.60,-74.80,41.30,-73.90', // north NJ
-  '40.05,-75.20,40.65,-74.00', // central NJ, down to Princeton
-  '40.85,-74.10,41.45,-73.35', // Westchester, Rockland, Putnam
-  '40.55,-73.95,41.05,-72.70', // Long Island
-] as const;
+// Same commutable-region boxes the amenity connector uses: imported, not
+// copied, so the "was this town queried" check cannot drift from the fetch.
 
 export const RECREATION_KM = 3;
 
@@ -151,6 +148,7 @@ export async function fetchRecreationCounts(
   const byTown = new Map<string, number>();
   for (const town of towns) {
     if (town.lat === null || town.lon === null) continue;
+    if (!insideBoxes(town.lat, town.lon, RECREATION_KM)) continue;
     const townWest = westOfHudson(town.lat, town.lon);
     const baseLat = Math.floor(town.lat / CELL);
     const baseLon = Math.floor(town.lon / CELL);

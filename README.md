@@ -1,7 +1,8 @@
 # my-next-house
 
 Ranks NJ and NY towns against your own weighted criteria — schools, community,
-commute, price, healthcare — to narrow down where to buy.
+commute, price, property tax, walkability, recreation, healthcare — to narrow
+down where to buy.
 
 It is a **town finder**, not a listing scraper. Zillow and Realtor.com prohibit
 scraping and actively block it; there is no legal automated source of active
@@ -28,7 +29,7 @@ Three factor modes:
 | Mode | Meaning |
 |---|---|
 | `higher_better` | more is better — schools, community |
-| `lower_better` | less is better — commute |
+| `lower_better` | less is better — commute, property tax |
 | `target` | closest to your target wins — home price |
 
 `target` matters more than it sounds. A $400k town is not a better fit than a
@@ -54,7 +55,9 @@ Census key stays in Node and never reaches the bundle.
 | Commute — train | GTFS (NJT, Metro-North, LIRR, PATH) | measured — 100% |
 | Commute — bus | GTFS (NJ Transit only) | measured — NJ-focused |
 | Commute — car | distance estimate, not routed | **estimate** |
-| Walkable amenities | OpenStreetMap POIs | measured — 100% |
+| Property tax rate | NJ Div. of Taxation 2024 effective rates | measured — 92% of NJ, NY not covered |
+| Walkable amenities | OpenStreetMap POIs within 1.5 km | measured — commutable region only (37%) |
+| Recreation | OpenStreetMap parks/playgrounds within 3 km | measured — commutable region only (36%) |
 | Jewish community | Berman Jewish DataBank | **curated — no API exists** |
 | Healthcare | CMS Care Compare + RWJF rankings | **curated — pending** |
 
@@ -162,6 +165,30 @@ Known limit: the centroid is not always the downtown. Jersey City scores 23,
 low for its size, because its centroid falls in a mid-island residential stretch
 rather than on Grove Street.
 
+Coverage: POIs are only fetched inside four commutable-region boxes (north and
+central NJ, Westchester/Rockland/Putnam, Long Island). A town whose radius is
+not wholly inside them is left **null**, not 0, for both this factor and
+recreation — it was never queried, and a 0 would rank it as the least walkable
+town. That drops ~130 distant towns (upstate NY, the shore, South Jersey) below
+the coverage floor, which is the honest result.
+
+### Recreation
+
+Parks, playgrounds, gardens, nature reserves, and sports/recreation grounds
+whose centre is within 3 km of the town centroid — wider than the walkable
+radius, since a park is somewhere you cross town for. Parks are OSM polygons,
+so the query takes ways and relations, not just nodes. Cross-Hudson features
+are excluded, as for amenities.
+
+### Property tax
+
+The NJ Division of Taxation's **effective** rate, extracted from its annual PDF
+into [`data/curated/nj_effective_tax_rates_2024.csv`](data/curated/nj_effective_tax_rates_2024.csv)
+(refresh steps are in the file's header). The general rate is not used: it is
+per $100 of *assessed* value, and towns assess at different fractions of market,
+so it ranks them wrong. New York has no comparable single rate, so NY towns are
+null and the factor renormalises away for them.
+
 ### Why Jewish community is hand-curated
 
 An OpenStreetMap synagogue-density proxy was tested and **ranks towns
@@ -189,7 +216,11 @@ curated row to pin it exactly.
 
 | Command | Does |
 |---|---|
-| `npm run pipeline` | Fetch Census + TIGERweb + merge curated data → `public/data/towns.json` |
+| `npm run pipeline` | Fetch Census, TIGERweb, Zillow, EDFacts, GTFS, OSM + merge curated data → `public/data/towns.json` |
 | `npm run dev` | Dev server |
-| `npm test` | Scoring parity + render tests |
+| `npm test` | Scoring, share-URL, property-tax, render and UI-state tests |
 | `npm run build` | Check `towns.json` is present, typecheck, build to `dist/` |
+| `npm run check:visual` | Drive the app in installed Edge/Chrome; screenshots to `visual/` |
+
+CI runs typecheck, tests and build. `pipeline` and `check:visual` need network
+and a browser, so they stay local — see rule 8 in [`CLAUDE.md`](CLAUDE.md).
