@@ -10,6 +10,12 @@ import type { ScoredTown } from '../core/types';
  * on a basemap a near-surface fill disappears rather than reading as "low".
  */
 const RAMP = ['#9ec5f4', '#5598e7', '#2a78d6', '#1c5cab', '#0d366b'] as const;
+/**
+ * On the dark basemap the ramp runs the other way: contrast with the ground is
+ * what reads as "more", so the best towns are the lightest. The light ramp put
+ * the top scores in navy on near-black, where only the white rings showed.
+ */
+const RAMP_DARK = ['#1c5cab', '#2a78d6', '#5598e7', '#9ec5f4', '#d6e7fb'] as const;
 
 const bucket = (score: number): number =>
   Math.min(RAMP.length - 1, Math.max(0, Math.floor((score / 10) * RAMP.length)));
@@ -89,6 +95,9 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
   // opening and closing a marker's bound tooltip programmatically is not.
   const markers = useRef<Map<string, L.CircleMarker>>(new Map());
   const preview = useRef<L.Tooltip | null>(null);
+  // Read once, like the basemap: the theme is fixed for the page's lifetime.
+  const dark = useMemo(prefersDark, []);
+  const ramp = dark ? RAMP_DARK : RAMP;
 
   // The marker layer is rebuilt only when `shown` changes, so read the latest
   // handler through a ref rather than adding it to that effect's deps and
@@ -150,7 +159,6 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
 
   useEffect(() => {
     if (!holder.current || map.current) return;
-    const dark = prefersDark();
     // Both flags keep a gesture that means "move the page" from being taken as
     // "move the map": the wheel on a desktop, one finger on a phone. Measured
     // before this, an upward swipe over the map scrolled the page 0px and
@@ -204,9 +212,10 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
         // measured. Radius is constant, so magnitude is not encoded twice; the
         // white ring keeps neighbours separable at this size.
         radius: 5,
-        fillColor: RAMP[bucket(score)],
+        fillColor: ramp[bucket(score)],
         fillOpacity: 0.9,
-        color: '#fcfcfb',
+        // The ring takes the page colour, so it separates pins without glaring.
+        color: dark ? '#0d0d0d' : '#fcfcfb',
         weight: 1.5,
       })
         .bindTooltip(tooltipFor(town, score), { direction: 'top', offset: [0, -6] })
@@ -247,7 +256,7 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
         </span>
         <span className="legend-end">0</span>
         <span className="legend-scale" aria-hidden="true">
-          {RAMP.map((hex) => (
+          {ramp.map((hex) => (
             <span key={hex} style={{ background: hex }} />
           ))}
         </span>
