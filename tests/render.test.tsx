@@ -176,7 +176,8 @@ describeWithData('Results', () => {
   });
 
   it('offers 10, 25, 50, and 100 for how many to show', () => {
-    expect(html).toContain('aria-label="How many towns to show on the map and per table page"');
+    // Starts with the visible "Show" (WCAG 2.5.3), so speech input can find it.
+    expect(html).toContain('aria-label="Show how many towns on the map and per table page"');
     for (const n of [10, 25, 50, 100]) expect(html).toContain(`value="${n}"`);
   });
 
@@ -645,6 +646,87 @@ describe('App tabs', () => {
   it('opens on Results', () => {
     expect(html).toMatch(/role="tab" aria-selected="true"[^>]*>Results/);
     expect((html.match(/aria-selected="true"/g) ?? []).length).toBe(1);
+  });
+  it('wires each tab to its panel, with only the selected tab in the Tab order', () => {
+    // The panel needs the data, so check the tab half here and the panel ids
+    // against the source: role="tab" with no tabpanel left a screen reader
+    // announcing tabs that controlled nothing.
+    for (const id of ['results', 'glossary', 'settings']) {
+      expect(html).toContain(`id="tab-${id}" aria-controls="panel-${id}"`);
+    }
+    expect((html.match(/role="tab"[^>]*tabindex="0"/g) ?? []).length).toBe(1);
+    const src = readFileSync(join(__dirname, '..', 'src', 'ui', 'App.tsx'), 'utf8');
+    expect((src.match(/role="tabpanel"/g) ?? []).length).toBe(3);
+    for (const id of ['results', 'glossary', 'settings']) {
+      expect(src).toContain(`id="panel-${id}"`);
+      expect(src).toContain(`aria-labelledby="tab-${id}"`);
+    }
+  });
+});
+
+describeWithData('accessible names and descriptions', () => {
+  const results = renderToString(
+    <Results
+      towns={ranked}
+      config={DEFAULT_CONFIG}
+      exclusions={exclusions}
+      totalTowns={allTowns.length}
+      onWeight={noop}
+      onMin={noop}
+      onUi={noop}
+      onCommuteModes={noop}
+      onOpenSettings={noop}
+    />,
+  );
+
+  it('reads a research note to a screen reader, not just its label', () => {
+    // aria-label replaces the button's content as its name, so the note inside
+    // was never announced; it has to come back as the description.
+    const m = results.match(/class="has-note"[^>]*aria-describedby="(note-\d+)"/);
+    expect(m).not.toBeNull();
+    expect(results).toContain(`role="tooltip" id="${m![1]}"`);
+  });
+
+  it('announces the result count as it changes', () => {
+    expect(results).toContain('class="count" role="status"');
+  });
+
+  it('names each cutoff with its visible label and its unit', () => {
+    const weights = renderToString(
+      <FactorWeights
+        config={DEFAULT_CONFIG}
+        towns={ranked}
+        onWeight={noop}
+        onMin={noop}
+        onUi={noop}
+        onCommuteModes={noop}
+      />,
+    );
+    expect(weights).toMatch(/aria-label="Exclude below, [^"]+"/);
+    expect(weights).not.toMatch(/aria-label="[^"]+ minimum"/);
+    const unit = weights.match(/aria-describedby="(min-[\w]+-unit)"/);
+    expect(unit).not.toBeNull();
+    expect(weights).toContain(`id="${unit![1]}"`);
+  });
+
+  it('ties every Settings number field to its unit', () => {
+    const settings = renderToString(
+      <Settings
+        config={DEFAULT_CONFIG}
+        towns={allTowns}
+        onTarget={noop}
+        onSearch={noop}
+        onUi={noop}
+        onReset={noop}
+      />,
+    );
+    const fields = settings.match(/<input[^>]*type="number"[^>]*>/g) ?? [];
+    expect(fields.length).toBeGreaterThan(0);
+    for (const f of fields) {
+      const ref = f.match(/aria-describedby="([^"]+)"/);
+      expect(ref, f).not.toBeNull();
+      expect(settings).toContain(`id="${ref![1]}"`);
+    }
   });
 });
 

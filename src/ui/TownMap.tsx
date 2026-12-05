@@ -209,6 +209,20 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
         .on('click', () => onSelectRef.current?.(town.geoid))
         .addTo(layer.current);
       markers.current.set(town.geoid, marker);
+      // Leaflet puts every pin in the Tab order (its tooltips open on focus)
+      // but gives it no name or role, and Enter did nothing -- 50 silent stops
+      // that selected nothing. Named, and Enter or Space does what a click does.
+      const el = marker.getElement();
+      if (el) {
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', `${town.town}, ${town.state}`);
+        el.addEventListener('keydown', (e) => {
+          const { key } = e as KeyboardEvent;
+          if (key !== 'Enter' && key !== ' ') return;
+          e.preventDefault();
+          onSelectRef.current?.(town.geoid);
+        });
+      }
     }
 
     if (shown.length > 0) {

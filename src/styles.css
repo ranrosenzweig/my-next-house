@@ -7,11 +7,19 @@
   --surface: #fcfcfb;
   --text-primary: #0b0b0b;
   --text-secondary: #52514e;
-  --text-muted: #898781;
+  /* Muted text and --meter (every link and toggle) were 3.5:1 and 4.3:1 on the
+     light surface, and lower again on the --accent-wash bands. Darkened until
+     both clear 4.5:1 on the wash, the harder of the two; tokens.test.ts holds
+     them there. */
+  --text-muted: #6b6a65;
   --gridline: #e1e0d9;
   --baseline: #c3c2b7;
+  /* Field outlines. --baseline is a hairline at 1.75:1, which is fine for a
+     rule but leaves a text box nearly invisible; a field's edge is what
+     identifies it, so it is held to 3:1 (WCAG 1.4.11). */
+  --control-border: #8f8e85;
   --border: rgba(11, 11, 11, 0.1);
-  --meter: #2a78d6;
+  --meter: #1d6bc4;
   /* Status colours carry text and small glyphs, never fills, so they are
      picked for contrast against --surface rather than for vividness. The
      bright amber and green these replace scored 1.79:1 and 3.27:1 on the light
@@ -46,11 +54,12 @@
     --surface: #1a1a19;
     --text-primary: #ffffff;
     --text-secondary: #c3c2b7;
-    --text-muted: #898781;
+    --text-muted: #9a9891;
     --gridline: #2c2c2a;
     --baseline: #383835;
+    --control-border: #6e6d68;
     --border: rgba(255, 255, 255, 0.1);
-    --meter: #3987e5;
+    --meter: #4c93e6;
     --good: #3fc93f;
     --warning: #f0b429;
     --accent-wash: rgba(57, 135, 229, 0.12);
@@ -72,11 +81,12 @@
   --surface: #1a1a19;
   --text-primary: #ffffff;
   --text-secondary: #c3c2b7;
-  --text-muted: #898781;
+  --text-muted: #9a9891;
   --gridline: #2c2c2a;
   --baseline: #383835;
+  --control-border: #6e6d68;
   --border: rgba(255, 255, 255, 0.1);
-  --meter: #3987e5;
+  --meter: #4c93e6;
   --good: #3fc93f;
   --warning: #f0b429;
   --accent-wash: rgba(57, 135, 229, 0.12);
@@ -184,7 +194,9 @@ nav.tabs button[aria-selected='true'] { color: var(--text-primary); border-botto
   background: color-mix(in srgb, var(--surface) 80%, transparent);
   color: var(--text-secondary);
 }
-.leaflet-container .leaflet-control-attribution a { color: var(--meter); }
+/* Underlined, so the links do not rest on colour alone to stand out from the
+   attribution text around them (WCAG 1.4.1). */
+.leaflet-container .leaflet-control-attribution a { color: var(--meter); text-decoration: underline; }
 /* The zoom buttons are Leaflet's white boxes too: same treatment. */
 .leaflet-container .leaflet-bar a, .leaflet-container .leaflet-bar a:hover,
 .leaflet-container .leaflet-bar a:focus {
@@ -197,7 +209,7 @@ nav.tabs button[aria-selected='true'] { color: var(--text-primary); border-botto
 .controls input[type='search'] {
   font: inherit; padding: 7px 10px; min-width: 220px;
   background: var(--surface); color: var(--text-primary);
-  border: 1px solid var(--baseline); border-radius: 7px;
+  border: 1px solid var(--control-border); border-radius: 7px;
 }
 .controls label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); cursor: pointer; }
 .spacer { flex: 1; }
@@ -426,7 +438,7 @@ button.linky {
 .page-size select {
   font: inherit; padding: 5px 7px; border-radius: 7px;
   background: var(--surface); color: var(--text-primary);
-  border: 1px solid var(--baseline); font-variant-numeric: tabular-nums;
+  border: 1px solid var(--control-border); font-variant-numeric: tabular-nums;
 }
 
 .pager {
@@ -561,7 +573,7 @@ button.linky {
 }
 .cutoff input {
   font: inherit; width: 56px; padding: 3px 6px; min-width: 0;
-  border: 1px solid var(--baseline); border-radius: 7px;
+  border: 1px solid var(--control-border); border-radius: 7px;
   background: var(--surface); color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
@@ -586,7 +598,8 @@ button.linky {
 }
 .mode-chip:hover { border-color: var(--meter); color: var(--text-primary); }
 .mode-chip.on {
-  background: var(--meter); border-color: var(--meter); color: #fff; font-weight: 600;
+  /* --page, not white: white on the brighter dark-theme blue is 3.3:1. */
+  background: var(--meter); border-color: var(--meter); color: var(--page); font-weight: 600;
 }
 .mode-hint { font-size: 12px; color: var(--text-muted); margin-left: 2px; }
 
@@ -600,7 +613,7 @@ legend { font-weight: 600; padding: 0; margin-bottom: 10px; }
   font: inherit; width: 100%; padding: 6px 9px; text-align: right;
   font-variant-numeric: tabular-nums;
   background: var(--surface); color: var(--text-primary);
-  border: 1px solid var(--baseline); border-radius: 7px;
+  border: 1px solid var(--control-border); border-radius: 7px;
 }
 
 /* Unit rides outside the field, so the number stays a plain editable number. */
@@ -614,7 +627,7 @@ legend { font-weight: 600; padding: 0; margin-bottom: 10px; }
 .exclude-row input[list] {
   grid-column: 1 / -1; font: inherit; width: 100%; padding: 6px 9px; margin-top: 4px;
   background: var(--surface); color: var(--text-primary);
-  border: 1px solid var(--baseline); border-radius: 7px;
+  border: 1px solid var(--control-border); border-radius: 7px;
 }
 .chip-list { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .exclude-chip {

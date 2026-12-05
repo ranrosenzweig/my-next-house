@@ -40,7 +40,7 @@ const HOBOKEN_TO_NYC = 12;
 const TRANSFER_PENALTY = 6;
 const VIA_HOBOKEN = HOBOKEN_TO_NYC + TRANSFER_PENALTY;
 
-interface Terminal { name: string; penalty: number }
+export interface Terminal { name: string; penalty: number }
 interface Feed { name: string; mode: 'train' | 'bus'; url: string; terminals: Terminal[] }
 
 const FEEDS: readonly Feed[] = [
@@ -100,7 +100,7 @@ const HUDSON: readonly [number, number][] = [
 ];
 
 /** True when the point lies west of the river at its own latitude. */
-function westOfHudson(lat: number, lon: number): boolean {
+export function westOfHudson(lat: number, lon: number): boolean {
   if (lat <= HUDSON[0]![0]) return lon < HUDSON[0]![1];
   const last = HUDSON[HUDSON.length - 1]!;
   if (lat >= last[0]) return lon < last[1];
@@ -176,8 +176,11 @@ function toMinutes(hhmmss: string): number | null {
   return m ? Number(m[1]) * 60 + Number(m[2]) + Number(m[3]) / 60 : null;
 }
 
+// Module level, not inside haversineKm: tsx wraps every inner function in a
+// name-setting helper, so defining it per call cost ~3s over 5.2M calls.
+const toRad = (d: number) => (d * Math.PI) / 180;
+
 export function haversineKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
-  const toRad = (d: number) => (d * Math.PI) / 180;
   const dLat = toRad(bLat - aLat);
   const dLon = toRad(bLon - aLon);
   const h =
@@ -218,7 +221,7 @@ function parseStops(bytes: Uint8Array): Map<string, StopInfo> {
  * stop_time rows and almost none of them belong to a Manhattan-bound trip, so
  * a single-pass group-by would hold most of that in memory for nothing.
  */
-function timesToTerminal(
+export function timesToTerminal(
   stopTimes: Uint8Array,
   stops: Map<string, StopInfo>,
   terminals: readonly Terminal[],
@@ -337,7 +340,7 @@ interface Located { geoid: string; lat: number | null; lon: number | null }
  * unreachable. Every town gets a real number and `maxCommuteMinutes` excludes
  * the hopeless ones.
  */
-function bestVia(town: Located, stations: readonly Station[]): number | null {
+export function bestVia(town: Located, stations: readonly Station[]): number | null {
   if (town.lat === null || town.lon === null || stations.length === 0) return null;
   const townWest = westOfHudson(town.lat, town.lon);
 

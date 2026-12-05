@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { type FocusEvent, Fragment, useEffect, useMemo, useRef, useState } from 'react';
 
 import { formatFactor } from '../core/defaultConfig';
 import { explainScore, FACTOR_FILTER, type Exclusions } from '../core/score';
@@ -59,7 +59,14 @@ export function Results({
   // this component, and losing the arrangement on every visit to Settings was
   // the complaint. `onUi` resets the page for anything that changes the rows.
   const { query, showUnranked, rowsPerPage, page } = config.ui;
-  const sort = { key: config.ui.sortKey as SortKey, desc: config.ui.sortDesc };
+  // Memoized: a fresh object each render busted the `sorted` memo below, which
+  // handed the map a new array and made it rebuild every pin on any re-render
+  // -- including the one a pin's own Enter key causes, which threw keyboard
+  // focus back to the top of the page.
+  const sort = useMemo(
+    () => ({ key: config.ui.sortKey as SortKey, desc: config.ui.sortDesc }),
+    [config.ui.sortKey, config.ui.sortDesc],
+  );
   const setPage = (next: number) => onUi({ page: next });
   const factorKeys = Object.keys(config.factors);
 
@@ -157,7 +164,8 @@ export function Results({
   // Bring the highlighted row into view once it is on the shown page. Keyed on
   // the page too, so a page jump scrolls after the row has actually rendered.
   useEffect(() => {
-    selectedRowRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    selectedRowRef.current?.scrollIntoView?.({ block: 'center', behavior: still ? 'auto' : 'smooth' });
   }, [selectedGeoid, currentPage]);
 
   // The highlight is a momentary "here it is", not a persistent selection: clear
@@ -205,7 +213,7 @@ export function Results({
             <select
               value={rowsPerPage}
               onChange={(e) => onUi({ rowsPerPage: Number(e.target.value) })}
-              aria-label="How many towns to show on the map and per table page"
+              aria-label="Show how many towns on the map and per table page"
             >
               {PAGE_SIZES.map((n) => (
                 <option key={n} value={n}>
@@ -214,7 +222,9 @@ export function Results({
               ))}
             </select>
           </label>
-          <div className="count">
+          {/* A status region, so a screen reader hears the count change as the
+              search narrows -- otherwise typing gives no feedback at all. */}
+          <div className="count" role="status">
             {filtered.length.toLocaleString()} shown · {rankedCount.toLocaleString()} scored
           </div>
         </div>
@@ -270,7 +280,7 @@ export function Results({
               'Only towns with enough measured data are scored — tick “show low-coverage towns” to see the rest.'}
           </div>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" onFocus={revealPastSticky}>
             <table>
               <colgroup>
                 <col className="c-rank" />
@@ -350,9 +360,17 @@ export function Results({
                             {t.town}
                           </button>
                           {t.notes && (
-                            <button type="button" className="has-note" aria-label={`Note on ${t.town}`}>
+                            // The aria-label replaces the button's content as
+                            // its name, so the note is wired back in as the
+                            // description or a screen reader never reads it.
+                            <button
+                              type="button"
+                              className="has-note"
+                              aria-label={`Note on ${t.town}`}
+                              aria-describedby={`note-${t.geoid}`}
+                            >
                               <span aria-hidden="true">ⓘ</span>
-                              <span className="note-pop" role="tooltip">
+                              <span className="note-pop" role="tooltip" id={`note-${t.geoid}`}>
                                 {t.notes}
                               </span>
                             </button>
@@ -404,6 +422,24 @@ export function Results({
       </div>
     </>
   );
+}
+
+/**
+ * Keeps a focused header clear of the sticky rank and town columns.
+ *
+ * The browser scrolls focus into the scroll box, not out from under a sticky
+ * cell, so tabbing back across the sort headers at 375px left each one fully
+ * hidden behind "Town" (WCAG 2.4.11). `scroll-padding` covered forward Tab
+ * only: an element already inside the box is not scrolled at all.
+ */
+function revealPastSticky(e: FocusEvent<HTMLDivElement>) {
+  const sticky = e.currentTarget.querySelector('thead th:nth-child(2)');
+  const cell = e.target.closest('th, td');
+  // The town toggles and notes ride in the sticky cells themselves.
+  if (!sticky || !cell || getComputedStyle(cell).position === 'sticky') return;
+  // +6 keeps the 2px focus ring and its 2px offset in view too.
+  const hidden = sticky.getBoundingClientRect().right - e.target.getBoundingClientRect().left + 6;
+  if (hidden > 0) e.currentTarget.scrollLeft -= hidden;
 }
 
 /**
