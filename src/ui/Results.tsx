@@ -1,9 +1,8 @@
-import { type FocusEvent, Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { type FocusEvent, Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
 
 import { formatFactor } from '../core/defaultConfig';
 import { explainScore, FACTOR_FILTER, type Exclusions } from '../core/score';
-import type { AppConfig, CommuteMode, Measure, ScoredTown } from '../core/types';
-import { FactorWeights } from './FactorWeights';
+import type { AppConfig, Measure, ScoredTown } from '../core/types';
 import { TownMap } from './TownMap';
 
 const PAGE_SIZES = [10, 25, 50, 100] as const;
@@ -39,23 +38,19 @@ interface Props {
   exclusions: Exclusions | null;
   /** The dataset size, before any filtering. */
   totalTowns: number;
-  onWeight: (key: string, weight: number) => void;
-  onMin: (key: string, min: number | undefined) => void;
   /** Persists the view arrangement; resets to page 1 unless setting the page. */
   onUi: (patch: Partial<AppConfig['ui']>) => void;
-  onCommuteModes: (modes: CommuteMode[]) => void;
   onOpenSettings: () => void;
 }
 
-export function Results({
+// Memoized: App re-renders on every slider step, and the table should redraw
+// only when the deferred ranking it shows has actually changed.
+export const Results = memo(function Results({
   towns,
   config,
   exclusions,
   totalTowns,
-  onWeight,
-  onMin,
   onUi,
-  onCommuteModes,
   onOpenSettings,
 }: Props) {
   // Held in the config rather than in local state: switching tabs unmounts
@@ -197,15 +192,6 @@ export function Results({
 
   return (
     <>
-      <FactorWeights
-        config={config}
-        towns={towns}
-        onWeight={onWeight}
-        onMin={onMin}
-        onUi={onUi}
-        onCommuteModes={onCommuteModes}
-      />
-
       {/* The filters sit above the map because they govern it too: the map plots
           the same filtered, sorted set the table lists, so a search or a
           coverage toggle re-plots the pins as well as the rows below. */}
@@ -445,7 +431,7 @@ export function Results({
       </div>
     </>
   );
-}
+});
 
 /** Undoes an Escape dismissal once the note is pointed at or focused afresh. */
 const reopenNote = (e: { currentTarget: HTMLElement }) => {

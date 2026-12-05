@@ -1,7 +1,8 @@
-import { type KeyboardEvent, useEffect, useMemo, useState } from 'react';
+import { type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 
 import { applyCommuteModes, explainExclusions, rankTowns } from '../core/score';
 import type { Town } from '../core/types';
+import { FactorWeights } from './FactorWeights';
 import { Glossary } from './Glossary';
 import { Results } from './Results';
 import { Settings } from './Settings';
@@ -68,13 +69,21 @@ export function App() {
       .catch((e: Error) => setError(e.message));
   }, []);
 
+  // The sliders follow `config` at once; everything that re-ranks reads these
+  // deferred copies, which React renders after the slider has painted and
+  // abandons if the next drag step arrives first. Redrawing the table and map
+  // is most of a weight change's cost, and it no longer blocks the thumb.
+  const search = useDeferredValue(config.search);
+  const factors = useDeferredValue(config.factors);
+  const view = useMemo(() => ({ ...config, search, factors }), [config.ui, search, factors]);
+
   // Modes collapse to a single commute figure before scoring. Its own memo
   // because both consumers below need it and it only depends on the modes: it
   // ran twice per weight change when each did its own pass, which is a second
   // sweep of 1,850 towns for a result that had not changed.
   const withModes = useMemo(
-    () => (data ? applyCommuteModes(data.towns, config.search.commuteModes) : []),
-    [data, config.search.commuteModes],
+    () => (data ? applyCommuteModes(data.towns, search.commuteModes) : []),
+    [data, search.commuteModes],
   );
 
   // Scoring runs here, in the browser, so a weight or mode change re-ranks
@@ -88,18 +97,21 @@ export function App() {
   // of re-scoring. Anything the scorer starts reading from `ui` has to be added
   // here.
   const ranked = useMemo(
-    () => rankTowns(withModes, config),
+    () => rankTowns(withModes, view),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [withModes, config.search, config.factors],
+    [withModes, search, factors],
   );
 
   // Attributed against the same pre-filter set the ranking starts from, so the
   // callout's total and the table's count reconcile. Same slices, same reason.
   const exclusions = useMemo(
-    () => (data ? explainExclusions(withModes, config) : null),
+    () => (data ? explainExclusions(withModes, view) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, withModes, config.search, config.factors],
+    [data, withModes, search, factors],
   );
+
+  // Stable, so the memoized Results is not re-rendered just for a new arrow.
+  const openSettings = useCallback(() => setTab('settings'), []);
 
   return (
     <div className="app">
@@ -169,16 +181,21 @@ export function App() {
           aria-labelledby="tab-results"
           hidden={tab !== 'results'}
         >
-          <Results
-            towns={ranked}
+          <FactorWeights
             config={config}
-            exclusions={exclusions}
-            totalTowns={data.towns.length}
+            towns={ranked}
             onWeight={setWeight}
             onMin={setMin}
             onUi={setUi}
             onCommuteModes={setCommuteModes}
-            onOpenSettings={() => setTab('settings')}
+          />
+          <Results
+            towns={ranked}
+            config={view}
+            exclusions={exclusions}
+            totalTowns={data.towns.length}
+            onUi={setUi}
+            onOpenSettings={openSettings}
           />
         </div>
       )}
