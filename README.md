@@ -1,7 +1,7 @@
 # my-next-house
 
 Ranks NJ and NY towns against your own weighted criteria — schools, community,
-commute, price, property tax, walkability, green space, healthcare — to narrow
+commute, price, property tax, walkability, green space, hospital quality — to narrow
 down where to buy.
 
 It is a **town finder**, not a listing scraper. Zillow and Realtor.com prohibit
@@ -48,7 +48,6 @@ Census key stays in Node and never reaches the bundle.
 | Factor | Source | Status |
 |---|---|---|
 | Population, income | Census ACS B01003 / B19013 | measured |
-| Insured rate | Census ACS S2701 | measured |
 | Map coordinates | Census TIGERweb centroids | measured — 100% |
 | Home price | Zillow ZHVI research CSVs | measured — 55% |
 | Schools | EDFacts assessments SY2017-18 | measured — 99% |
@@ -59,7 +58,7 @@ Census key stays in Node and never reaches the bundle.
 | Walkable amenities | OpenStreetMap POIs within 1.5 km | measured — commutable region only (37%) |
 | Green space | OpenStreetMap park and protected-area hectares within 3 km | measured — commutable region only (36%) |
 | Jewish community | Berman Jewish DataBank | **curated — no API exists** |
-| Healthcare | CMS Care Compare + RWJF rankings | **curated — pending** |
+| Hospital quality | CMS Care Compare star ratings | measured — 100%; matches researched scores ~0.7 |
 
 ZHVI is Zillow's published **market research**, not listing data — free bulk CSVs
 with none of the restrictions their site terms place on scraping. It covers
@@ -232,6 +231,41 @@ Known limit: co-op owners pay property tax inside their maintenance charge, so
 ACS sees little tax against the full home value, and co-op-heavy places read
 low — Manhattan 0.69%, Great Neck Plaza 1.11%. The NJ check shows the same
 pattern: Audubon Park, an all-co-op borough, read 1.93% against a true 6.86%.
+
+### Hospital quality
+
+The best Medicare overall star rating (1–5) among acute-care hospitals with an
+emergency department within 10 km, same side of the Hudson; 0 means none
+nearby. Hospitals come from CMS Care Compare for NJ, NY, CT and PA — border
+towns' nearest ER can be out of state — and are placed by the Census geocoder,
+falling back to the ZIP's centroid (43 hospitals) and then the city's (3 with
+PO-box ZIPs, Morristown Medical Center among them). 319 of 320 are placed.
+
+It replaced 11 hand-researched healthcare scores, and is validated against them:
+**Pearson 0.68, Spearman 0.72**. Positive but moderate, because the two measure
+different things. Medicare stars blend mortality, safety, readmissions, and
+patient experience; the researched scores leaned on reputation. Cooperman
+Barnabas, ranked #1 in NJ by US News, has 3 stars; Nyack Hospital has 2. Other
+measures tested against the same 11 towns scored lower:
+
+| Measure | Pearson | Spearman |
+|---|---|---|
+| Best stars within 10 km (used) | 0.68 | 0.72 |
+| Distance to nearest 5-star | 0.32 | 0.86 |
+| Distance to nearest ER | −0.36 | −0.09 |
+
+Known limit: among commutable towns, 170 of 320 have a 5-star ER within 10 km,
+so the factor mostly separates the towns without good care nearby rather than
+ranking among the well-served.
+
+### Not added: flood risk
+
+FEMA's National Risk Index was tested and **rejected**. Its coastal-flooding
+loss is near zero everywhere (0.008% of building value a year in Nassau) because
+storm surge sits under a separate hurricane hazard, so its flood figure is
+almost all riverine. It ranked hilltop Kinnelon above Long Beach NY and Freeport.
+FEMA's flood-zone maps (share of each town in the 100-year zone, surge zones
+included) are the right source; not yet built.
 
 ### Why Jewish community is hand-curated
 
