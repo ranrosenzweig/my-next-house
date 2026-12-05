@@ -150,10 +150,22 @@ export interface StoredConfig {
   search?: Partial<SearchConfig>;
   factors?: Factors;
   ui?: Partial<UiState>;
+  profiles?: Partial<Profiles>;
+}
+
+/**
+ * Named weight sets ("Rent", "Buy"). The active profile's weights are the ones
+ * in `factors` -- the live source of truth; `saved[active]` is only refreshed
+ * on a switch. Local only: never encoded into a share link.
+ */
+export interface Profiles {
+  active: string;
+  saved: Record<string, Record<FactorKey, number>>;
 }
 
 export interface AppConfig {
   search: SearchConfig;
   factors: Factors;
   ui: UiState;
+  profiles: Profiles;
 }

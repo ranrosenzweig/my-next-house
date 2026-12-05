@@ -145,6 +145,7 @@ const GROUND_TRUTH: Town[] = (
 
 const CONFIG: AppConfig = {
   ui: DEFAULT_CONFIG.ui,
+  profiles: DEFAULT_CONFIG.profiles,
   search: {
     minPopulation: 5_000, maxCommuteMinutes: 75, maxHomePrice: 1_500_000,
     minCoverage: 0.6, commuteModes: ['train'], excludedGeoids: [], excludedCounties: [],

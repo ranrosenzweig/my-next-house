@@ -102,6 +102,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       source: 'Census ACS B19013 — measured', verified: '2026-07-18',
     },
   },
+  profiles: { active: 'Default', saved: { Default: {} } },
 };
 
 /** Factor units, for display formatting only. */

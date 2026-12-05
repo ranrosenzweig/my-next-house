@@ -47,8 +47,9 @@ function ShareLink() {
 }
 
 export function App() {
-  const { config, setWeight, setMin, setTarget, setSearch, setUi, setCommuteModes, reset } =
-    useConfig();
+  const {
+    config, setWeight, setMin, setTarget, setSearch, setUi, setCommuteModes, reset, profileActions,
+  } = useConfig();
   const [tab, setTab] = useState<Tab>('results');
   const [data, setData] = useState<Dataset | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -188,6 +189,7 @@ export function App() {
             onMin={setMin}
             onUi={setUi}
             onCommuteModes={setCommuteModes}
+            profileActions={profileActions}
           />
           <Results
             towns={ranked}

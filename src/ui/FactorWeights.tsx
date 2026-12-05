@@ -28,6 +28,12 @@ interface Props {
   /** Persists the collapsed state, which a tab switch would otherwise reset. */
   onUi: (patch: Partial<AppConfig['ui']>) => void;
   onCommuteModes: (modes: CommuteMode[]) => void;
+  profileActions: {
+    onSwitch: (name: string) => void;
+    onAdd: (name: string) => void;
+    onRename: (name: string) => void;
+    onDelete: () => void;
+  };
 }
 
 /**
@@ -82,7 +88,17 @@ function Cutoff({
 }
 
 /** Weight sliders. Lives on the results page so the effect is visible as you drag. */
-export function FactorWeights({ config, towns, onWeight, onMin, onUi, onCommuteModes }: Props) {
+export function FactorWeights({
+  config,
+  towns,
+  onWeight,
+  onMin,
+  onUi,
+  onCommuteModes,
+  profileActions,
+}: Props) {
+  const { active, saved } = config.profiles;
+  const profileNames = Object.keys(saved);
   const entries = Object.entries(config.factors);
   const totalWeight = entries.reduce((sum, [, spec]) => sum + spec.weight, 0);
   const weighted = entries.filter(([, spec]) => spec.weight > 0).length;
@@ -125,7 +141,7 @@ export function FactorWeights({ config, towns, onWeight, onMin, onUi, onCommuteM
         {/* One template literal, not adjacent expressions: the server renderer
             splits those with comment markers mid-sentence. */}
         <span className="summary-meta">
-          {`${weighted} of ${entries.length} weighted` +
+          {`${active} · ${weighted} of ${entries.length} weighted` +
             (cutoffs > 0
               ? ` · ${cutoffs} cutoff${cutoffs === 1 ? '' : 's'} excluding towns`
               : '')}
@@ -133,6 +149,52 @@ export function FactorWeights({ config, towns, onWeight, onMin, onUi, onCommuteM
       </summary>
 
       <div className="weights-body">
+        <div className="profile-row">
+          <label htmlFor="weight-profile">Profile</label>
+          <select
+            id="weight-profile"
+            value={active}
+            onChange={(e) => profileActions.onSwitch(e.target.value)}
+          >
+            {profileNames.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="mode-chip"
+            onClick={() => {
+              const name = window.prompt('Name the new profile (it starts from the current weights)');
+              if (name) profileActions.onAdd(name);
+            }}
+          >
+            New profile
+          </button>
+          <button
+            type="button"
+            className="mode-chip"
+            onClick={() => {
+              const name = window.prompt(`Rename the "${active}" profile`, active);
+              if (name) profileActions.onRename(name);
+            }}
+          >
+            Rename
+          </button>
+          {profileNames.length > 1 && (
+            <button
+              type="button"
+              className="mode-chip"
+              onClick={() => {
+                if (window.confirm(`Delete the "${active}" profile?`)) profileActions.onDelete();
+              }}
+            >
+              Delete
+            </button>
+          )}
+        </div>
+
         <p className="note">
           Weights are relative — only their ratio matters. Set one to zero to drop it. Results
           re-rank as you drag. A cutoff excludes a town outright; towns with no figure for that
