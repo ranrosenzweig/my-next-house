@@ -39,6 +39,11 @@ describe.skipIf(!hasData)('towns.json carries the keys the scorer reads', () => 
     for (const key of Object.values(COMMUTE_KEY)) expect([key, measured(key)]).toEqual([key, 1]);
   });
 
+  it('does not rank New York City as one town (GEOID 3651000, 8.5M people, five counties)', () => {
+    // It ranked #2 on defaults as a single row. Also catches any other city-sized place slipping in.
+    expect(towns.filter((t) => t.geoid === '3651000' || (t.values.population ?? 0) > 1_000_000)).toEqual([]);
+  });
+
   it('carries no key the app does not read -- a stale name left behind by a rename', () => {
     const stray = new Set<string>();
     for (const t of towns) for (const k of Object.keys(t.values)) if (!READ_KEYS.has(k)) stray.add(k);
