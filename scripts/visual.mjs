@@ -364,6 +364,14 @@ const scoreRight = await page.evaluate(
   () => document.querySelector('tbody .meter-value')?.getBoundingClientRect().right ?? Infinity,
 );
 check(scoreRight <= 390, 'the score is on screen at 390px', `right edge ${Math.round(scoreRight)}px`);
+// County gives way at 390px, so it must reappear somewhere: a county search
+// otherwise returns rows with no visible reason for matching (WCAG 1.4.10).
+const countyShown = await page.evaluate(() => {
+  const el = document.querySelector('tbody .town-county');
+  const r = el?.getBoundingClientRect();
+  return !!r && r.height > 0 && r.right <= 390;
+});
+check(countyShown, 'the county is shown under the town at 390px');
 await page.screenshot({ path: `${OUT}/narrow.png`, fullPage: true });
 await page.setViewportSize({ width: 1400, height: 1000 });
 
