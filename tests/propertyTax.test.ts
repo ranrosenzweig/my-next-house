@@ -82,6 +82,26 @@ describe('fetchPropertyTaxRates', () => {
     expect(byGeoid.get('t')).toBe(2.002);
   });
 
+  it('expands the table’s leading abbreviations and doubled type words', () => {
+    // "E RUTHERFORD BORO" is East Rutherford (1.577), not Rutherford (2.311).
+    const { byGeoid } = fetchPropertyTaxRates([
+      njn('er', 'East Rutherford', 'Bergen County'),
+      njn('r', 'Rutherford', 'Bergen County'),
+      njn('mh', 'Mount Holly', 'Burlington County'),
+      njn('slh', 'Spring Lake Heights', 'Monmouth County'), // "...HEIGHTS BOR"
+      njn('c', 'Caldwell', 'Essex County'), // "CALDWELL BORO TWP"
+      njn('o', 'City of Orange', 'Essex County'), // "ORANGE CITY TWP"
+      njn('pg', 'Peapack and Gladstone', 'Somerset County'),
+    ]);
+    expect(byGeoid.get('er')).toBe(1.577);
+    expect(byGeoid.get('r')).toBe(2.311);
+    expect(byGeoid.get('mh')).toBe(2.361);
+    expect(byGeoid.get('slh')).toBe(1.154);
+    expect(byGeoid.get('c')).toBe(2.333);
+    expect(byGeoid.get('o')).toBe(3.892);
+    expect(byGeoid.get('pg')).toBe(1.698);
+  });
+
   it('leaves New York towns null — the source is NJ only', () => {
     const { byGeoid } = fetchPropertyTaxRates([
       { geoid: 'ny', town: 'Tarrytown', county: 'Westchester County', state: 'NY' },
