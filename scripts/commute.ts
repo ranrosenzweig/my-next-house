@@ -176,8 +176,11 @@ function toMinutes(hhmmss: string): number | null {
   return m ? Number(m[1]) * 60 + Number(m[2]) + Number(m[3]) / 60 : null;
 }
 
+// Module level, not inside haversineKm: tsx wraps every inner function in a
+// name-setting helper, so defining it per call cost ~3s over 5.2M calls.
+const toRad = (d: number) => (d * Math.PI) / 180;
+
 export function haversineKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
-  const toRad = (d: number) => (d * Math.PI) / 180;
   const dLat = toRad(bLat - aLat);
   const dLon = toRad(bLon - aLon);
   const h =
