@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { DEFAULT_CONFIG } from '../core/defaultConfig';
 import { decodeConfig, encodeConfig } from '../core/shareUrl';
-import type { AppConfig, CommuteMode, Factors, Profiles, StoredConfig } from '../core/types';
+import type { AppConfig, CommuteMode, Factors, Profile, Profiles, StoredConfig } from '../core/types';
 import { COMMUTE_MODES } from '../core/types';
 
 export const STORAGE_KEY = 'my-next-house/config/v1';
@@ -87,24 +87,39 @@ export function hydratePartial(saved: StoredConfig): AppConfig {
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Stored profiles, keeping only finite weights; the active one always exists. */
+const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Stored profiles, keeping only finite numbers; the active one always exists. */
 function hydrateProfiles(p: unknown): Profiles {
   if (!isObject(p) || !isObject(p.saved)) return DEFAULT_CONFIG.profiles;
   const saved: Profiles['saved'] = {};
-  for (const [name, weights] of Object.entries(p.saved)) {
-    if (!isObject(weights)) continue;
-    saved[name] = {};
-    for (const [key, w] of Object.entries(weights)) {
-      if (typeof w === 'number' && Number.isFinite(w)) saved[name][key] = w;
-    }
+  for (const [name, entry] of Object.entries(p.saved)) {
+    if (!isObject(entry)) continue;
+    // Profiles saved before the price limit moved into them were a bare
+    // weights map; read that as weights with no limit of their own.
+    const raw = isObject(entry.weights) ? entry.weights : entry;
+    const weights: Record<string, number> = {};
+    for (const [key, w] of Object.entries(raw)) if (isFiniteNumber(w)) weights[key] = w;
+    saved[name] = isFiniteNumber(entry.maxHomePrice)
+      ? { weights, maxHomePrice: entry.maxHomePrice }
+      : { weights };
   }
   const active = typeof p.active === 'string' && p.active.trim() ? p.active : 'Default';
-  saved[active] ??= {};
+  saved[active] ??= { weights: {} };
   return { active, saved };
 }
 
-const weightsOf = (factors: Factors): Record<string, number> =>
-  Object.fromEntries(Object.entries(factors).map(([k, spec]) => [k, spec.weight]));
+/** What a profile captures from the live config. */
+const snapshot = (c: AppConfig): Profile => ({
+  weights: Object.fromEntries(Object.entries(c.factors).map(([k, spec]) => [k, spec.weight])),
+  maxHomePrice: c.search.maxHomePrice,
+});
+
+/** A profile with no limit of its own leaves the current one in place. */
+const load = (c: AppConfig, p: Profile): Pick<AppConfig, 'factors' | 'search'> => ({
+  factors: applyWeights(c.factors, p.weights),
+  search: { ...c.search, maxHomePrice: p.maxHomePrice ?? c.search.maxHomePrice },
+});
 
 /** A factor the profile predates takes its default weight, not zero. */
 function applyWeights(factors: Factors, weights: Record<string, number>): Factors {
@@ -115,23 +130,23 @@ function applyWeights(factors: Factors, weights: Record<string, number>): Factor
   return out;
 }
 
-/** Save the live weights under the active profile, then load `name`'s. */
+/** Save the live weights and price limit under the active profile, then load `name`'s. */
 export function switchProfile(c: AppConfig, name: string): AppConfig {
   const { active, saved } = c.profiles;
   const target = saved[name];
   if (name === active || !target) return c;
   return {
     ...c,
-    factors: applyWeights(c.factors, target),
-    profiles: { active: name, saved: { ...saved, [active]: weightsOf(c.factors) } },
+    ...load(c, target),
+    profiles: { active: name, saved: { ...saved, [active]: snapshot(c) } },
   };
 }
 
-/** A new profile starts as a copy of the current weights. */
+/** A new profile starts as a copy of the current weights and price limit. */
 export function addProfile(c: AppConfig, rawName: string): AppConfig {
   const name = rawName.trim();
   if (!name || name in c.profiles.saved) return c;
-  const current = weightsOf(c.factors);
+  const current = snapshot(c);
   return {
     ...c,
     profiles: { active: name, saved: { ...c.profiles.saved, [c.profiles.active]: current, [name]: current } },
@@ -153,7 +168,7 @@ export function deleteProfile(c: AppConfig): AppConfig {
   const { [c.profiles.active]: _gone, ...rest } = c.profiles.saved;
   const next = Object.keys(rest)[0];
   if (next === undefined) return c;
-  return { ...c, factors: applyWeights(c.factors, rest[next]!), profiles: { active: next, saved: rest } };
+  return { ...c, ...load(c, rest[next]!), profiles: { active: next, saved: rest } };
 }
 
 /** The ui fields that change which rows the table lists, and in what order. */

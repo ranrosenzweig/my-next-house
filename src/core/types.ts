@@ -156,13 +156,23 @@ export interface StoredConfig {
 }
 
 /**
- * Named weight sets ("Rent", "Buy"). The active profile's weights are the ones
- * in `factors` -- the live source of truth; `saved[active]` is only refreshed
- * on a switch. Local only: never encoded into a share link.
+ * One named setup. The price limit travels with it because a renter's search
+ * should not drop towns for what they would cost to buy. Absent means "keep
+ * whatever limit is in force" -- profiles saved before it moved here.
+ */
+export interface Profile {
+  weights: Record<FactorKey, number>;
+  maxHomePrice?: number;
+}
+
+/**
+ * Named profiles ("Rent", "Buy"). The active profile's settings are the live
+ * ones in `factors` and `search` -- the source of truth; `saved[active]` is only
+ * refreshed on a switch. Local only: never encoded into a share link.
  */
 export interface Profiles {
   active: string;
-  saved: Record<string, Record<FactorKey, number>>;
+  saved: Record<string, Profile>;
 }
 
 export interface AppConfig {

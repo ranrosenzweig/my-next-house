@@ -112,7 +112,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       verified: '2026-12-05',
     },
   },
-  profiles: { active: 'Default', saved: { Default: {} } },
+  profiles: { active: 'Default', saved: { Default: { weights: {} } } },
 };
 
 /** Factor units, for display formatting only. */
