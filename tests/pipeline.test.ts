@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseCsv, splitRow } from '../scripts/csv';
-import { DEFAULT_CONFIG, FACTOR_FORMAT } from '../src/core/defaultConfig';
+import { ACS_TO_ZORI, DEFAULT_CONFIG, FACTOR_FORMAT, RENT_CAP } from '../src/core/defaultConfig';
 import { composite } from '../src/core/score';
 import {
   type CensusRow,
@@ -17,6 +17,7 @@ import {
   pickHomePrice,
   resolveSeed,
   type StateCode,
+  pickRent,
   toNumber,
   type ZhviIndex,
 } from '../scripts/pipeline';
@@ -29,14 +30,14 @@ describe('median rent: the Census $3,501 cap', () => {
   // ACS reports any median rent over $3,500 as 3501. Read as null, the factor
   // would drop out for exactly the priciest towns and renormalize away, so a
   // Rent profile would rank Scarsdale *better* for renters, not worse.
-  const town = (geoid: string, rent: string) => ({
+  const town = (geoid: string, acsRent: string) => ({
     geoid, town: geoid, state: 'NJ' as const, county: null, lat: null, lon: null,
-    values: { median_rent: toNumber(rent) },
+    values: { median_rent: pickRent(null, toNumber(acsRent))?.rent ?? null },
   });
   const rentOnly = { median_rent: { ...DEFAULT_CONFIG.factors.median_rent!, weight: 1 } };
 
   it('keeps the cap as a number and ranks that town as the most expensive', () => {
-    expect(toNumber('3501')).toBe(3501);
+    expect(pickRent(null, toNumber('3501'))!.rent).toBe(RENT_CAP);
     const [capped, mid, cheap] = composite(
       [town('capped', '3501'), town('mid', '2200'), town('cheap', '1400')], rentOnly, 0,
     ).map((t) => t.score);
@@ -45,9 +46,32 @@ describe('median rent: the Census $3,501 cap', () => {
     expect(mid!).toBeGreaterThan(capped!);
   });
 
-  it('labels the cap as a floor, not a measured $3,501', () => {
-    expect(FACTOR_FORMAT.median_rent!(3501)).toBe('$3,500+');
+  it('labels the cap as a floor, and a measured rent as itself', () => {
+    expect(FACTOR_FORMAT.median_rent!(RENT_CAP)).toMatch(/^\$5,202\+$/);
     expect(FACTOR_FORMAT.median_rent!(2953)).toBe('$2,953');
+  });
+});
+
+describe('pickRent: Zillow only where Census confirms it', () => {
+  const scaled = (acs: number) => Math.round(acs / ACS_TO_ZORI);
+
+  it('takes a Zillow rent within the guard band', () => {
+    expect(pickRent(3000, 2200)).toEqual({ rent: 3000, source: 'zori' });
+  });
+
+  it('rejects a seasonal resort rent and falls back to rescaled ACS', () => {
+    // East Hampton's ZORI ran 11x its ACS rent: summer rentals, not leases.
+    expect(pickRent(40_711, 2500)).toEqual({ rent: scaled(2500), source: 'acs' });
+  });
+
+  it('uses no Zillow rent that Census cannot check', () => {
+    // Sagaponack: ZORI $90,000/month, too few renters for an ACS median.
+    expect(pickRent(90_000, null)).toBeNull();
+  });
+
+  it('keeps a Zillow rent above the ACS cap when it agrees with the floor', () => {
+    // Scarsdale: ACS capped, ZORI $6,150 -- a real measurement above the cap.
+    expect(pickRent(6150, 3501)).toEqual({ rent: 6150, source: 'zori' });
   });
 });
 

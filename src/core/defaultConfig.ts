@@ -107,8 +107,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       mode: 'lower_better', weight: 0,
       label: 'Median rent', short: 'Rent',
       description:
-        'The median monthly rent, utilities included, across all renter households — sitting tenants as well as new leases, so it reads below what a newcomer would pay.',
-      source: 'Census ACS B25064 — tracks Zillow rents r=0.86; capped at $3,501',
+        "The typical monthly rent a newcomer would pay — Zillow's current asking rents where available, otherwise the Census median rescaled to the same level.",
+      source: 'Zillow ZORI where Census confirms it; else Census ACS B25064 rescaled, ±10% median',
       verified: '2026-12-05',
     },
   },
@@ -130,6 +130,17 @@ export const COMMUTE_SOURCE: Record<
 // these run for every table cell on every re-rank: ~1ms of a ~13ms slider move.
 const grouped = new Intl.NumberFormat();
 
+/**
+ * ACS rent sits below Zillow's: it counts sitting tenants, rent-stabilized
+ * units included, over a 5-year window. The median ACS/ZORI ratio over 320
+ * NJ/NY towns puts it on Zillow's level. Shared by the pipeline, which
+ * rescales, and the formatter, which must recognise the rescaled cap.
+ */
+export const ACS_TO_ZORI = 0.673;
+
+/** ACS reports any median rent over $3,500 as 3501; this is that, rescaled. */
+export const RENT_CAP = Math.round(3501 / ACS_TO_ZORI);
+
 export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
   school_quality: (v) => `${v.toFixed(0)}%`,
   amenity_count: (v) => v.toFixed(0),
@@ -143,7 +154,10 @@ export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
   hospital_stars: (v) => (v === 0 ? 'none' : `${v.toFixed(0)}★`),
   household_income: (v) => `$${(v / 1000).toFixed(0)}k`,
   // The Census cap: 3501 means "over $3,500", not a measured $3,501.
-  median_rent: (v) => (v >= 3501 ? '$3,500+' : `$${grouped.format(v)}`),
+  // RENT_CAP is a floor, not a measurement. ponytail: matched by equality --
+  // a Zillow value is only ever this exact integer by coincidence; carry a
+  // per-town source flag if that ever matters.
+  median_rent: (v) => `$${grouped.format(v)}${v === RENT_CAP ? '+' : ''}`,
   population: (v) => grouped.format(v),
 };
 
