@@ -506,6 +506,13 @@ const touchPage = await touch.newPage();
 await touchPage.goto(url, { waitUntil: 'networkidle' });
 await touchPage.waitForSelector('.leaflet-container');
 await touchPage.waitForTimeout(600);
+// A fresh context is a first visit: stacked at 390px, the open weights panel
+// pushed the ranking three screens down, so it starts closed here.
+check(
+  !(await touchPage.locator('.weights').first().evaluate((e) => e.open)),
+  'a first visit at 390px starts with the weights panel closed',
+);
+await touchPage.screenshot({ path: `${OUT}/phone-first-visit.png` });
 // Raw CDP: Playwright's touchscreen taps but does not drag.
 const cdp = await touch.newCDPSession(touchPage);
 const swipe = async (x, y, dy) => {

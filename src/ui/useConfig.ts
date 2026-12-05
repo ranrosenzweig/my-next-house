@@ -232,6 +232,19 @@ function initialRowsPerPage(): number {
 }
 
 /**
+ * A first visit on a narrow screen starts with the weights panel closed.
+ *
+ * Stacked below 640px, the open panel is three screens tall and the ranking it
+ * explains sits below all of it. Its summary line ("Default · 9 of 10 weighted")
+ * still shows what shapes the ranking. Keyed on width, not pointer: it is the
+ * stacked layout, not the finger, that makes it tall. Like the row count, a
+ * stored config or a share link wins.
+ */
+function initialWeightsOpen(): boolean {
+  return !(window.matchMedia?.('(max-width: 640px)').matches ?? false);
+}
+
+/**
  * The initial config: a share link in the URL wins over stored config.
  *
  * The share path is caught the same way `hydrate` catches the stored one. This
@@ -252,7 +265,10 @@ export function initialConfig(): AppConfig {
   }
   const stored = readStored();
   if (stored) return hydrate(stored);
-  return { ...DEFAULT_CONFIG, ui: { ...DEFAULT_CONFIG.ui, rowsPerPage: initialRowsPerPage() } };
+  return {
+    ...DEFAULT_CONFIG,
+    ui: { ...DEFAULT_CONFIG.ui, rowsPerPage: initialRowsPerPage(), weightsOpen: initialWeightsOpen() },
+  };
 }
 
 export function useConfig() {
