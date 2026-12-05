@@ -390,6 +390,9 @@ export const Results = memo(function Results({
                             </button>
                           )}
                           <span className="state-tag">{t.state}</span>
+                          {/* Phones only: the County column collapses there,
+                              and a county search must show why a row matched. */}
+                          {t.county && <span className="town-county">{t.county.replace(/ County$/, '')}</span>}
                         </td>
                         <td className="county-cell">{t.county?.replace(/ County$/, '') ?? '—'}</td>
                         <td>

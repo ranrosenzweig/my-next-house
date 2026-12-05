@@ -302,6 +302,7 @@ tbody tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--meter); }
 td.town-cell { font-weight: 600; }
 td .state-tag { color: var(--text-muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
 .county-cell { color: var(--text-secondary); font-weight: 400; }
+.town-county { display: none; color: var(--text-secondary); font-weight: 400; font-size: 12px; }
 .rank-col { color: var(--text-muted); font-variant-numeric: tabular-nums; width: 34px; }
 
 /* The town name is a toggle for its score breakdown. It looks like the text it
@@ -685,6 +686,9 @@ button.action:hover { background: var(--accent-wash); }
   thead th:nth-child(3), td.county-cell {
     padding: 0; visibility: hidden; overflow: hidden; white-space: nowrap;
   }
+  /* ...and reappears under the town name, so nothing the table shows is lost. */
+  .town-county { display: inline; white-space: nowrap; margin-left: 4px; }
+  .town-county::before { content: "· "; }
   /* The breakdown spans the whole 1100px row; pinned to the visible width it
      reads without scrolling the table sideways. The bar repeats the number
      beside it, so it is what gives way. */
