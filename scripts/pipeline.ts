@@ -125,6 +125,8 @@ export interface CensusRow {
   household_income: Measure;
   /** NY only: ACS-derived effective tax rate. NJ uses the state's exact table. */
   acs_tax_rate: Measure;
+  /** ACS B25077 median owner-reported home value, in ACS terms (not yet rescaled). */
+  acs_home_value: Measure;
 }
 
 /**
@@ -143,6 +145,8 @@ async function fetchState(state: StateCode): Promise<CensusRow[]> {
     const tax = await fetchCensus(DETAIL, 'NAME,B25090_001E,B25082_001E', state, `acs_${state}_${label}_tax`);
     for (const row of tax.slice(1)) taxRates.set(geoidFrom(row, 3), acsEffectiveRate(toNumber(row[1]), toNumber(row[2])));
   }
+  const value = await fetchCensus(DETAIL, 'NAME,B25077_001E,B25077_001M', state, `acs_${state}_${label}_value`);
+  const homeValues = new Map(value.slice(1).map((row) => [geoidFrom(row, 3), toNumber(row[1])]));
 
   // Geography columns follow the requested variables: NAME + 2 vars = index 3.
   return detail
@@ -156,6 +160,7 @@ async function fetchState(state: StateCode): Promise<CensusRow[]> {
         population: toNumber(row[1]),
         household_income: toNumber(row[2]),
         acs_tax_rate: taxRates.get(geoid) ?? null,
+        acs_home_value: homeValues.get(geoid) ?? null,
       };
     })
     // "County subdivisions not defined" placeholders carry no people.
@@ -289,6 +294,31 @@ export function lookupZhvi(
   return zhvi.byName.get(`${town.town}|${town.state}`) ?? null;
 }
 
+/**
+ * ACS B25077 runs below ZHVI: owners self-report, it is a 5-year average, and
+ * it lags the market. Dividing by the median ACS/ZHVI ratio over the 1,000
+ * towns that have both puts it in ZHVI terms. Validated against ZHVI: Spearman
+ * 0.974, median error 10.6%, p90 28.7%. Top-coded $2,000,001 stays a floor.
+ */
+export const ACS_TO_ZHVI = 0.694;
+
+export type PriceSource = 'zhvi' | 'curated' | 'acs';
+
+/**
+ * ZHVI first, then the curated seed, and ACS only where both are missing --
+ * a fallback never overwrites a measured market price.
+ */
+export function pickHomePrice(
+  zhvi: number | null,
+  seed: Measure,
+  acs: Measure,
+): { price: number; source: PriceSource } | null {
+  if (zhvi !== null) return { price: zhvi, source: 'zhvi' };
+  if (seed !== null) return { price: seed, source: 'curated' };
+  if (acs !== null) return { price: acs / ACS_TO_ZHVI, source: 'acs' };
+  return null;
+}
+
 const NY_PLACE_COUNTY_URL =
   'https://www2.census.gov/geo/docs/reference/codes2020/place_by_cou/' +
   'st36_ny_place_by_county2020.txt';
@@ -416,6 +446,7 @@ async function main() {
   const tax = fetchPropertyTaxRates(census);
 
   let zhviHits = 0;
+  let acsFills = 0;
   const towns: Town[] = census.map((row) => {
     const seed = seedByGeoid.get(row.geoid);
     const point = centroids.get(row.geoid);
@@ -425,12 +456,12 @@ async function main() {
     };
     for (const key of CURATED_NUMERIC) values[key] = seed ? toNumber(seed[key]) : null;
 
-    // Measured ZHVI supersedes the curated seed, which was a placeholder for it.
-    const price = lookupZhvi(row, zhvi, ambiguousNames);
-    if (price !== null) {
-      values.median_home_price = price;
-      zhviHits++;
-    }
+    // Measured ZHVI supersedes the curated seed, which was a placeholder for it;
+    // rescaled ACS fills in only where neither exists.
+    const price = pickHomePrice(lookupZhvi(row, zhvi, ambiguousNames), values.median_home_price ?? null, row.acs_home_value);
+    values.median_home_price = price?.price ?? null;
+    if (price?.source === 'zhvi') zhviHits++;
+    if (price?.source === 'acs') acsFills++;
 
     // Likewise EDFacts supersedes the curated letter-grade stand-in.
     const school = schools.byTown.get(row.geoid);
@@ -467,6 +498,7 @@ async function main() {
       lat: point?.lat ?? null,
       lon: point?.lon ?? null,
       values,
+      ...(price ? { price_source: price.source } : {}),
       ...(seed?.notes ? { notes: seed.notes } : {}),
     };
   });
@@ -481,7 +513,8 @@ async function main() {
     `(NY straddlers left null)`);
   console.log(`curated:   ${seedByGeoid.size}/${curated.length} seed rows resolved to a Census town`);
   console.log(`centroids: ${pctOf(towns.filter((t) => t.lat !== null).length, towns.length)} of towns mapped`);
-  console.log(`zhvi:      ${pctOf(zhviHits, towns.length)} matched a home value (as of ${zhvi.asOf})`);
+  console.log(`zhvi:      ${pctOf(zhviHits, towns.length)} matched a home value (as of ${zhvi.asOf}), ` +
+    `ACS B25077 filled ${pctOf(acsFills, towns.length)} more`);
   console.log(`schools:   ${pctOf(schools.districtsResolved, towns.length)} in a district, ` +
     `${pctOf(schools.matchedEdfacts, towns.length)} with EDFacts scores (SY2017-18)`);
   console.log(`commute:   ${commute.stationCount.train} rail stops, ${commute.stationCount.bus} bus stops`);

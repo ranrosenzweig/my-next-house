@@ -66,6 +66,8 @@ export interface Town {
   lon: number | null;
   /** Raw factor values, keyed to match `Factors`. Absent or null means unknown. */
   values: Record<FactorKey, Measure>;
+  /** Where `values.median_home_price` came from; absent when there is none. */
+  price_source?: 'zhvi' | 'curated' | 'acs';
   notes?: string;
 }
 

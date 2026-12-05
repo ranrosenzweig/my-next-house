@@ -418,7 +418,7 @@ export const Results = memo(function Results({
                         {factorKeys.map((key) => (
                           <td key={key} className="numeric">
                             <FactorCell
-                              text={formatFactor(key, t.values[key] ?? null)}
+                              text={`${key === 'median_home_price' && t.price_source === 'acs' ? '≈' : ''}${formatFactor(key, t.values[key] ?? null)}`}
                               strength={t.normalized[key] ?? null}
                             />
                           </td>

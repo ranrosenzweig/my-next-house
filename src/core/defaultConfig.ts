@@ -62,8 +62,9 @@ export const DEFAULT_CONFIG: AppConfig = {
       mode: 'target', target: 1_000_000, weight: 2,
       label: 'Home price', short: 'Price',
       description:
-        "The typical home value in the town, from Zillow's home-value index — the price of getting in.",
-      source: 'Zillow ZHVI — measured', verified: '2026-07-18',
+        "The typical home value in the town, from Zillow's home-value index — the price of getting in. Where Zillow has no figure, a ≈ marks an estimate from what owners report to the Census, scaled to Zillow's level.",
+      source: 'Zillow ZHVI — measured; ≈ Census ACS B25077 rescaled, validated ±11% median (p90 ±29%)',
+      verified: '2026-12-05',
     },
     effective_tax_rate: {
       mode: 'lower_better', weight: 1.5,

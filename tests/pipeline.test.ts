@@ -12,6 +12,7 @@ import {
   cleanName,
   countyFromName,
   lookupZhvi,
+  pickHomePrice,
   resolveSeed,
   type StateCode,
   toNumber,
@@ -20,7 +21,7 @@ import {
 
 type Row = CensusRow & { state: StateCode };
 const row = (geoid: string, town: string, county: string | null, population: number, state: StateCode = 'NJ'): Row =>
-  ({ geoid, town, county, population, household_income: null, acs_tax_rate: null, state });
+  ({ geoid, town, county, population, household_income: null, acs_tax_rate: null, acs_home_value: null, state });
 
 describe('toNumber: ACS null handling', () => {
   it('reads the Census "no estimate" sentinels as null, never as a number', () => {
@@ -128,5 +129,15 @@ describe('csv', () => {
     expect(parseCsv('# note\r\ntown,state,notes\r\n\r\nTenafly,NJ\r\n')).toEqual([
       { town: 'Tenafly', state: 'NJ', notes: '' },
     ]);
+  });
+});
+
+describe('pickHomePrice: ACS never overwrites a measured price', () => {
+  it('keeps ZHVI and the seed over ACS, and fills only a true gap', () => {
+    expect(pickHomePrice(900_000, 1_200_000, 100_000)).toEqual({ price: 900_000, source: 'zhvi' });
+    expect(pickHomePrice(null, 1_200_000, 100_000)).toEqual({ price: 1_200_000, source: 'curated' });
+    expect(pickHomePrice(null, null, 694_000)?.source).toBe('acs');
+    expect(pickHomePrice(null, null, 694_000)?.price).toBeCloseTo(1_000_000);
+    expect(pickHomePrice(null, null, null)).toBeNull();
   });
 });
