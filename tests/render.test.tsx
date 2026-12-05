@@ -528,16 +528,24 @@ describeWithData('TownMap legend', () => {
   // A limit past the town count plots them all, so the count reads "N of M".
   const html = renderToString(<TownMap towns={ranked} limit={9999} />);
 
-  it('brackets the colour ramp with its endpoints, in order', () => {
-    const label = html.indexOf('legend-label');
-    const zero = html.indexOf('>0<');
-    const scale = html.indexOf('legend-scale');
-    const ten = html.indexOf('>10<');
+  it('brackets the colour ramp with the lowest and highest score mapped, in order', () => {
+    // The ramp spans the plotted scores, so the ends must be those scores: a
+    // stretched scale labelled 0-10 would overstate every difference on it.
+    const top = ranked.filter((t) => t.lat !== null && t.score !== null).slice(0, 50);
+    const scores = top.map((t) => t.score!);
+    const lo = Math.min(...scores).toFixed(2);
+    const hi = Math.max(...scores).toFixed(2);
+    expect(Number(hi)).toBeGreaterThan(Number(lo));
+    const limited = renderToString(<TownMap towns={ranked} limit={50} />);
+    const label = limited.indexOf('legend-label');
+    const low = limited.indexOf(`>${lo}<`);
+    const scale = limited.indexOf('legend-scale');
+    const high = limited.indexOf(`>${hi}<`);
     expect(label).toBeGreaterThan(-1);
-    // 0 must precede the ramp and 10 must follow it, or the scale reads wrong.
-    expect(zero).toBeGreaterThan(label);
-    expect(scale).toBeGreaterThan(zero);
-    expect(ten).toBeGreaterThan(scale);
+    // Low must precede the ramp and high must follow it, or the scale reads wrong.
+    expect(low).toBeGreaterThan(label);
+    expect(scale).toBeGreaterThan(low);
+    expect(high).toBeGreaterThan(scale);
   });
 
   it('renders one swatch per ramp step', () => {

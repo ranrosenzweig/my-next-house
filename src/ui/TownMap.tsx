@@ -17,8 +17,16 @@ const RAMP = ['#9ec5f4', '#5598e7', '#2a78d6', '#1c5cab', '#0d366b'] as const;
  */
 const RAMP_DARK = ['#1c5cab', '#2a78d6', '#5598e7', '#9ec5f4', '#d6e7fb'] as const;
 
-const bucket = (score: number): number =>
-  Math.min(RAMP.length - 1, Math.max(0, Math.floor((score / 10) * RAMP.length)));
+/**
+ * The ramp spans the scores actually plotted, not 0-10. The plotted towns are
+ * the top of the list, so on a fixed scale the top 50 (6.6-8.5) took two of
+ * five steps and nearly every pin was one blue. The legend prints the range,
+ * so the stretched scale is stated, not implied.
+ */
+const bucket = (score: number, lo: number, hi: number): number =>
+  hi > lo
+    ? Math.min(RAMP.length - 1, Math.floor(((score - lo) / (hi - lo)) * RAMP.length))
+    : RAMP.length - 1;
 
 /**
  * Light and dark basemaps so the map is legible in both themes: Esri's gray
@@ -156,6 +164,10 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
     () => (limit > 0 ? plottable.slice(0, limit) : plottable),
     [plottable, limit],
   );
+  const [lo, hi] = useMemo(() => {
+    const scores = shown.map((t) => t.score!);
+    return scores.length > 0 ? [Math.min(...scores), Math.max(...scores)] : [0, 10];
+  }, [shown]);
 
   useEffect(() => {
     if (!holder.current || map.current) return;
@@ -212,7 +224,7 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
         // measured. Radius is constant, so magnitude is not encoded twice; the
         // white ring keeps neighbours separable at this size.
         radius: 5,
-        fillColor: ramp[bucket(score)],
+        fillColor: ramp[bucket(score, lo, hi)],
         fillOpacity: 0.9,
         // The ring takes the page colour, so it separates pins without glaring.
         color: dark ? '#0d0d0d' : '#fcfcfb',
@@ -249,18 +261,18 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
       <div ref={holder} className="map" role="region" aria-label="Map of ranked towns" />
       <div className="map-legend">
         {/* The endpoints bracket the ramp, so the scale reads left to right. */}
-        {/* "rank" not "score": the ramp is a percentile within the towns shown,
-            so the same town moves colour when the filters change. */}
-        <span className="legend-label" title="Percentile rank within the towns shown">
+        {/* The ends are the lowest and highest score plotted, so the same town
+            moves colour when the filters or the Show count change. */}
+        <span className="legend-label" title="Colour spans the lowest to highest score of the towns mapped">
           Score
         </span>
-        <span className="legend-end">0</span>
+        <span className="legend-end">{lo.toFixed(2)}</span>
         <span className="legend-scale" aria-hidden="true">
           {ramp.map((hex) => (
             <span key={hex} style={{ background: hex }} />
           ))}
         </span>
-        <span className="legend-end">10</span>
+        <span className="legend-end">{hi.toFixed(2)}</span>
         <span className="spacer" />
         {/* One template literal: adjacent JSX expressions get split by comment
             markers in the server renderer, fragmenting the sentence. */}
