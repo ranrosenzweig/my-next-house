@@ -322,8 +322,8 @@ const CURATED_NUMERIC = [
  * Resolve one curated row to exactly one Census town.
  *
  * The curated file is keyed by name, but names are not unique -- NJ has six
- * townships called "Washington". An ambiguous name is reported and the most
- * populous candidate wins; add a `geoid` column to the CSV to pin it exactly.
+ * townships called "Washington". An ambiguous name is reported and left
+ * unresolved rather than guessed at; add a `geoid` column to the CSV to pin it.
  */
 export function resolveSeed(
   seed: Record<string, string>,
@@ -344,12 +344,11 @@ export function resolveSeed(
     return null;
   }
   if (hits.length > 1) {
-    const best = hits.reduce((a, b) => ((b.population ?? 0) > (a.population ?? 0) ? b : a));
     warnings.push(
-      `"${seed.town}, ${seed.state}" is ambiguous (${hits.length} towns share the name) — ` +
-        `using GEOID ${best.geoid}, pop ${best.population?.toLocaleString()}. Add a geoid column to pin it.`,
+      `"${seed.town}, ${seed.state}" is ambiguous (${hits.length} towns share the name: ` +
+        `${hits.map((h) => h.geoid).join(', ')}) — left unresolved. Add a geoid column to pin it.`,
     );
-    return best.geoid;
+    return null;
   }
   return hits[0]!.geoid;
 }

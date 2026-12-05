@@ -107,9 +107,10 @@ describe('resolveSeed: a curated row lands on exactly one GEOID', () => {
     expect(resolveSeed({ town: 'Livingston', state: 'NY' }, census, [])).toBe('3600000001');
   });
 
-  it('warns on an ambiguous name, so the guess is never silent', () => {
+  it('leaves an ambiguous name unresolved, and says so, rather than guessing', () => {
+    // The more populous Washington is no likelier to be the one researched.
     const warnings: string[] = [];
-    resolveSeed({ town: 'Washington', state: 'NJ' }, census, warnings);
+    expect(resolveSeed({ town: 'Washington', state: 'NJ' }, census, warnings)).toBeNull();
     expect(warnings.join()).toMatch(/ambiguous/);
   });
 
