@@ -299,7 +299,7 @@ export function Results({
                   <Th label="County" sortKey="county" sort={sort} onSort={toggleSort} />
                   <Th
                     label="Score"
-                    title="Percentile rank against the towns matching your filters — not an absolute rating"
+                    title="Weighted average of each factor's percentile rank among the towns matching your filters — not an absolute rating"
                     sortKey="score"
                     sort={sort}
                     onSort={toggleSort}
