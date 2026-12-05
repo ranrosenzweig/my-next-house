@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { ACS_TO_ZORI } from '../src/core/defaultConfig';
 import type { Measure, Town } from '../src/core/types';
 import { fetchAmenityCounts } from './amenities';
 import { fetchCommuteMinutes } from './commute';
@@ -249,12 +250,17 @@ export interface ZhviIndex {
   asOf: string;
 }
 
-async function fetchZhvi(): Promise<ZhviIndex> {
+/** Zillow's city rent index -- smoothed asking rent on new leases, all home types. */
+const ZORI_URL =
+  'https://files.zillowstatic.com/research/public_csvs/zori/City_zori_uc_sfrcondomfr_sm_month.csv';
+
+/** Zillow's city CSVs share one layout, so home values and rents load alike. */
+async function fetchZillowCity(url: string, cacheName: string): Promise<ZhviIndex> {
   mkdirSync(CACHE, { recursive: true });
-  const file = join(CACHE, 'zhvi_city.csv');
+  const file = join(CACHE, cacheName);
   if (!existsSync(file)) {
-    const res = await fetch(ZHVI_URL, { headers: { 'User-Agent': 'my-next-house/0.1' } });
-    if (!res.ok) throw new Error(`ZHVI ${res.status}`);
+    const res = await fetch(url, { headers: { 'User-Agent': 'my-next-house/0.1' } });
+    if (!res.ok) throw new Error(`Zillow ${cacheName} ${res.status}`);
     writeFileSync(file, Buffer.from(await res.arrayBuffer()));
   }
 
@@ -346,6 +352,31 @@ export function pickHomePrice(
   if (seed !== null) return { price: seed, source: 'curated' };
   if (acs !== null) return { price: acs / ACS_TO_ZHVI, source: 'acs' };
   return null;
+}
+
+/**
+ * How far a Zillow rent may sit from the rescaled ACS rent before it is
+ * distrusted. Across 320 NJ/NY towns the ratio runs 0.7-1.9x, then jumps to
+ * 5-14x for six resort towns (Montauk, Southampton, Bay Head ...) whose ZORI
+ * prices seasonal rentals -- Sagaponack reads $90,000 a month. 2x falls in
+ * that gap; 1.5x would also throw out Sleepy Hollow, where ACS is the one
+ * that is wrong (rent-stabilized sitting tenants).
+ */
+export const ZORI_GUARD = 2;
+
+/**
+ * Zillow's current asking rent where ACS confirms it, else ACS rescaled to
+ * Zillow's level. A ZORI value with no ACS to check it against is not used:
+ * that is where the seasonal outliers live. Validated: rescaled ACS vs current
+ * ZORI, Spearman 0.82, median error 10.3%, p90 30.6%.
+ */
+export function pickRent(zori: number | null, acs: Measure): { rent: number; source: 'zori' | 'acs' } | null {
+  if (acs === null) return null;
+  const scaled = Math.round(acs / ACS_TO_ZORI);
+  if (zori !== null && zori <= scaled * ZORI_GUARD && zori >= scaled / ZORI_GUARD) {
+    return { rent: Math.round(zori), source: 'zori' };
+  }
+  return { rent: scaled, source: 'acs' };
 }
 
 const NY_PLACE_COUNTY_URL =
@@ -442,7 +473,8 @@ async function main() {
     for (const [geoid, point] of await fetchCentroids(state)) centroids.set(geoid, point);
   }
 
-  const zhvi = await fetchZhvi();
+  const zhvi = await fetchZillowCity(ZHVI_URL, 'zhvi_city.csv');
+  const zori = await fetchZillowCity(ZORI_URL, 'zori_city.csv');
   const nyCounty = await fetchNyPlaceCounty();
 
   // Names that repeat within a state cannot be matched on name alone.
@@ -477,13 +509,14 @@ async function main() {
 
   let zhviHits = 0;
   let acsFills = 0;
+  let zoriHits = 0;
+  let zoriRejected = 0;
   const towns: Town[] = census.map((row) => {
     const seed = seedByGeoid.get(row.geoid);
     const point = centroids.get(row.geoid);
     const values: Record<string, Measure> = {
       population: row.population,
       household_income: row.household_income,
-      median_rent: row.median_rent,
     };
     for (const key of CURATED_NUMERIC) values[key] = seed ? toNumber(seed[key]) : null;
 
@@ -493,6 +526,12 @@ async function main() {
     values.median_home_price = price?.price ?? null;
     if (price?.source === 'zhvi') zhviHits++;
     if (price?.source === 'acs') acsFills++;
+
+    const zoriRent = lookupZhvi(row, zori, ambiguousNames);
+    const rent = pickRent(zoriRent, row.median_rent);
+    values.median_rent = rent?.rent ?? null;
+    if (rent?.source === 'zori') zoriHits++;
+    else if (zoriRent !== null && rent) zoriRejected++;
 
     // Likewise EDFacts supersedes the curated letter-grade stand-in.
     const school = schools.byTown.get(row.geoid);
@@ -546,6 +585,9 @@ async function main() {
   console.log(`centroids: ${pctOf(towns.filter((t) => t.lat !== null).length, towns.length)} of towns mapped`);
   console.log(`zhvi:      ${pctOf(zhviHits, towns.length)} matched a home value (as of ${zhvi.asOf}), ` +
     `ACS B25077 filled ${pctOf(acsFills, towns.length)} more`);
+  console.log(`rent:      ${zoriHits} towns on Zillow ZORI (as of ${zori.asOf}), ` +
+    `${zoriRejected} ZORI values rejected as off ACS by >${ZORI_GUARD}x, ` +
+    `${pct(towns, 'median_rent')} with any rent`);
   console.log(`schools:   ${pctOf(schools.districtsResolved, towns.length)} in a district, ` +
     `${pctOf(schools.matchedEdfacts, towns.length)} with EDFacts scores (SY2017-18)`);
   console.log(`commute:   ${commute.stationCount.train} rail stops, ${commute.stationCount.bus} bus stops`);
