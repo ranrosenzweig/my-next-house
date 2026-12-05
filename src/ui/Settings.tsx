@@ -235,7 +235,9 @@ export function Settings({ config, towns, onTarget, onSearch, onUi, onReset }: P
           <label htmlFor="maxPrice">
             <strong>Max home price</strong>
           </label>
-          <span className="hint">Towns above this median are excluded entirely.</span>
+          <span className="hint">
+            Towns above this median are excluded entirely. Saved with the current profile.
+          </span>
           <ThousandsInput
             id="maxPrice"
             value={config.search.maxHomePrice}

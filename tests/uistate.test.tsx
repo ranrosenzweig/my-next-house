@@ -209,7 +209,34 @@ describe('weight profiles', () => {
     const c = addProfile(DEFAULT_CONFIG, 'Rent');
     expect(hydrate(JSON.stringify(c)).profiles).toEqual(c.profiles);
     const bad = JSON.stringify({ profiles: { active: 7, saved: { X: { school_quality: 'a' }, Y: [] } } });
-    expect(hydrate(bad).profiles).toEqual({ active: 'Default', saved: { X: {}, Default: {} } });
+    expect(hydrate(bad).profiles).toEqual({
+      active: 'Default',
+      saved: { X: { weights: {} }, Default: { weights: {} } },
+    });
+  });
+
+  it('keeps a price limit per profile, so Rent need not drop towns for their purchase price', () => {
+    const limit = (c: AppConfig) => c.search.maxHomePrice;
+    let c = addProfile(DEFAULT_CONFIG, 'Rent');
+    c = { ...c, search: { ...c.search, maxHomePrice: 99_000_000 } };
+    c = switchProfile(c, 'Default');
+    expect(limit(c)).toBe(DEFAULT_CONFIG.search.maxHomePrice);
+    c = switchProfile(c, 'Rent');
+    expect(limit(c)).toBe(99_000_000);
+    c = deleteProfile(c); // back on Default, with Default's own limit
+    expect(limit(c)).toBe(DEFAULT_CONFIG.search.maxHomePrice);
+  });
+
+  it('reads a profile saved before the limit moved into it as weights with no limit', () => {
+    // The old shape was a bare weights map. Switching to one must keep the
+    // limit in force, as it did then, not reset it to some default.
+    const old = JSON.stringify({
+      search: { maxHomePrice: 900_000 },
+      profiles: { active: 'Default', saved: { Default: {}, Buy: { school_quality: 5 } } },
+    });
+    const c = switchProfile(hydrate(old), 'Buy');
+    expect(c.factors.school_quality!.weight).toBe(5);
+    expect(c.search.maxHomePrice).toBe(900_000);
   });
 });
 
