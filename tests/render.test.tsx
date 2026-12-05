@@ -285,7 +285,20 @@ describeWithData('Results', () => {
     const shown = ranked.filter((t) => t.ranked).slice(0, DEFAULT_CONFIG.ui.rowsPerPage);
     const missing = shown.filter((t) => !Number.isFinite(t.values.median_home_price ?? null));
     expect(missing.length).toBeGreaterThan(0);
-    expect((html.match(/class="flag"/g) ?? []).length).toBe(missing.length);
+    expect((html.match(/class="flag"[^>]*>no price</g) ?? []).length).toBe(missing.length);
+  });
+
+  it('turns coverage amber only for a row whose gap it names', () => {
+    // Almost no town has the curated Jewish-community figure, so "partial" was
+    // amber on ~95% of rows and stopped reading as a warning. Amber is kept for
+    // a gap in a factor most towns have, and a flag beside it names that gap.
+    const subs = html.match(/<div class="score-sub">.*?<\/div>/g) ?? [];
+    expect(subs.length).toBeGreaterThan(0);
+    for (const sub of subs) {
+      expect(sub.includes(' warn"')).toBe(sub.includes('class="flag"'));
+    }
+    // And the quiet state exists: partial coverage with nothing worth flagging.
+    expect(subs.some((sub) => sub.includes('coverage partial"'))).toBe(true);
   });
 
   it('does not flag a missing price that carries no weight', () => {
@@ -306,7 +319,7 @@ describeWithData('Results', () => {
         onOpenSettings={noop}
       />,
     );
-    expect(unweighted).not.toContain('class="flag"');
+    expect(unweighted).not.toMatch(/class="flag"[^>]*>no price</);
   });
 });
 

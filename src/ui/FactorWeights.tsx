@@ -8,7 +8,7 @@ import { COMMUTE_MODES } from '../core/types';
  * dragging it to maximum leaves the top of the ranking untouched, and without
  * this the only visible explanation was the word "curated".
  */
-const THIN_COVERAGE = 0.25;
+export const THIN_COVERAGE = 0.25;
 
 /** Falls back for a factor with no entry in FACTOR_CUTOFF -- a bare number. */
 const NO_UNIT = { suffix: '', step: 1, scale: 1 };
