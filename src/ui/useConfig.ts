@@ -176,12 +176,21 @@ export function useConfig() {
   // Keep the URL a shareable snapshot of the search. Only the scoring config
   // affects the link, so browsing (sort, page, rows shown) never rewrites it;
   // replaceState, not push, so dragging a slider does not fill the history.
+  //
+  // Debounced: a slider drag fires an input event per frame, and replaceState
+  // alone was ~2.6ms of a ~13ms move. Browsers also rate-limit it (Safari
+  // throws past 100 calls in a short window), which a drag reaches in seconds.
+  // 100ms collapses a drag into one write and is shorter than a hand can move
+  // from the slider to the share button.
   useEffect(() => {
-    const encoded = encodeConfig(config);
-    const url = new URL(window.location.href);
-    if (encoded) url.searchParams.set(SHARE_PARAM, encoded);
-    else url.searchParams.delete(SHARE_PARAM);
-    window.history.replaceState(null, '', url);
+    const timer = setTimeout(() => {
+      const encoded = encodeConfig(config);
+      const url = new URL(window.location.href);
+      if (encoded) url.searchParams.set(SHARE_PARAM, encoded);
+      else url.searchParams.delete(SHARE_PARAM);
+      window.history.replaceState(null, '', url);
+    }, 100);
+    return () => clearTimeout(timer);
   }, [config.search, config.factors]);
 
   const setWeight = useCallback((key: string, weight: number) => {
