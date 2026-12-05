@@ -389,7 +389,10 @@ tbody tr:hover .factor-bar-fill { opacity: 1; }
 .coverage { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; font-size: 12px; }
 .coverage .dot { font-size: 10px; line-height: 1; }
 .coverage.full .dot { color: var(--good); }
-.coverage.partial .dot { color: var(--warning); }
+/* Partial is the norm (almost no town has the curated factor), so it rests
+   muted; amber is kept for a gap in a factor most towns have. */
+.coverage.partial .dot { color: var(--text-muted); }
+.coverage.warn .dot { color: var(--warning); }
 /* Coverage sits under the score it qualifies; a flag names the gap that matters most. */
 .score-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 3px; color: var(--text-secondary); }
 .score-sub .flag {

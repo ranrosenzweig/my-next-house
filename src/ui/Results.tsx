@@ -3,13 +3,10 @@ import { type FocusEvent, Fragment, useEffect, useMemo, useRef, useState } from 
 import { formatFactor } from '../core/defaultConfig';
 import { explainScore, FACTOR_FILTER, type Exclusions } from '../core/score';
 import type { AppConfig, CommuteMode, Measure, ScoredTown } from '../core/types';
-import { FactorWeights } from './FactorWeights';
+import { FactorWeights, THIN_COVERAGE } from './FactorWeights';
 import { TownMap } from './TownMap';
 
 const PAGE_SIZES = [10, 25, 50, 100] as const;
-
-/** The factor a buyer cannot do without; a town ranked without it is flagged. */
-const PRICE = 'median_home_price';
 
 /** Which setting each exclusion is attributed to, in the words the UI uses. */
 const FILTER_LABEL: Record<string, string> = {
@@ -72,8 +69,24 @@ export function Results({
   );
   const setPage = (next: number) => onUi({ page: next });
   const factorKeys = Object.keys(config.factors);
-  // A missing price is flagged only while price counts: at weight 0 it moves no score.
-  const priceWeighted = (config.factors[PRICE]?.weight ?? 0) > 0;
+  /**
+   * Factors whose absence is news: weighted, and measured for most towns. A
+   * gap in one of these is flagged; a gap in a thin factor (Jewish community,
+   * 11 of ~312) is the norm, and warning on it lit nearly every row amber.
+   * At weight 0 a gap moves no score, so it is not flagged either.
+   */
+  const commonKeys = useMemo(
+    () =>
+      factorKeys.filter(
+        (key) =>
+          config.factors[key]!.weight > 0 &&
+          towns.length > 0 &&
+          towns.filter((t) => Number.isFinite(t.values[key] ?? null)).length / towns.length >=
+            THIN_COVERAGE,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [towns, config.factors],
+  );
 
   // Which rows have their score breakdown open. Transient local state, not
   // persisted: this is exploration, not a saved preference, and a stale
@@ -396,15 +409,21 @@ export function Results({
                               phone never scrolled that far, and a #1 ranked
                               without its price read as confident as one with. */}
                           <div className="score-sub">
-                            <Coverage value={t.coverage} />
-                            {priceWeighted && !Number.isFinite(t.values[PRICE] ?? null) && (
-                              <span
-                                className="flag"
-                                title="No home value for this town: price is left out of its score, and the max-price filter cannot exclude it"
-                              >
-                                no price
-                              </span>
-                            )}
+                            {(() => {
+                              const gaps = commonKeys.filter(
+                                (key) => !Number.isFinite(t.values[key] ?? null),
+                              );
+                              return (
+                                <>
+                                  <Coverage value={t.coverage} warn={gaps.length > 0} />
+                                  {gaps.map((key) => (
+                                    <span key={key} className="flag" title={gapTitle(key, config)}>
+                                      {`no ${(config.factors[key]!.short ?? config.factors[key]!.label).toLowerCase()}`}
+                                    </span>
+                                  ))}
+                                </>
+                              );
+                            })()}
                           </div>
                         </td>
                         {factorKeys.map((key) => (
@@ -695,11 +714,30 @@ function ScoreMeter({ score }: { score: number | null }) {
   );
 }
 
-/** Glyph plus number — never color alone. */
-function Coverage({ value }: { value: number }) {
+/** Search filters a town with no figure is kept by, not excluded by. */
+const ESCAPES_FILTER: Record<string, string> = {
+  median_home_price: 'max-price',
+  commute_minutes: 'max-commute',
+};
+
+/** Why a flagged gap matters, including the filter it slips past. */
+function gapTitle(key: string, config: AppConfig): string {
+  const label = (config.factors[key]?.label ?? key).toLowerCase();
+  const filter = ESCAPES_FILTER[key];
+  return (
+    `No ${label} figure for this town: it is left out of its score` +
+    (filter ? `, and the ${filter} filter cannot exclude it` : '')
+  );
+}
+
+/**
+ * Glyph plus number, never color alone. Amber only when `warn` -- a factor
+ * most towns have is missing, which the flags beside it then name.
+ */
+function Coverage({ value, warn }: { value: number; warn: boolean }) {
   const full = value >= 0.999;
   return (
-    <span className={`coverage ${full ? 'full' : 'partial'}`}>
+    <span className={`coverage ${full ? 'full' : 'partial'}${warn ? ' warn' : ''}`}>
       <span className="dot" aria-hidden="true">
         {full ? '●' : '◐'}
       </span>
