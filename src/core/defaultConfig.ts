@@ -115,6 +115,10 @@ export const COMMUTE_SOURCE: Record<
   car: { label: 'Car', source: 'estimated from distance, not routed' },
 };
 
+// One formatter, built once. `toLocaleString()` builds a fresh one per call, and
+// these run for every table cell on every re-rank: ~1ms of a ~13ms slider move.
+const grouped = new Intl.NumberFormat();
+
 export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
   school_quality: (v) => `${v.toFixed(0)}%`,
   amenity_count: (v) => v.toFixed(0),
@@ -123,11 +127,11 @@ export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
   commute_minutes: (v) => `${v.toFixed(0)} min`,
   // Grouped, so a $1M town reads "$1,000k" rather than "$1000k" -- with the
   // default $1.5M ceiling a good share of towns land in four figures here.
-  median_home_price: (v) => `$${Math.round(v / 1000).toLocaleString()}k`,
+  median_home_price: (v) => `$${grouped.format(Math.round(v / 1000))}k`,
   effective_tax_rate: (v) => `${v.toFixed(2)}%`,
   hospital_stars: (v) => (v === 0 ? 'none' : `${v.toFixed(0)}★`),
   household_income: (v) => `$${(v / 1000).toFixed(0)}k`,
-  population: (v) => v.toLocaleString(),
+  population: (v) => grouped.format(v),
 };
 
 /**
