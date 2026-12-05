@@ -74,7 +74,7 @@ describeWithData('Results', () => {
   it('formats factor values with units rather than raw numbers', () => {
     expect(html).toContain('min'); // commute
     expect(html).toContain('$');   // price / income
-    expect(html).toContain('%');   // jewish community / insured
+    expect(html).toContain('%');   // schools / tax
   });
 
   it('labels coverage with a glyph and a number, never color alone', () => {
@@ -146,8 +146,8 @@ describeWithData('Results', () => {
 
   it('disables the breakdown toggle on an unscored town', () => {
     // Nothing to explain when there is no score, so the control is inert. No
-    // real town is unscored -- every one has at least amenities and insured
-    // rate -- so this uses a synthetic town to reach the branch.
+    // real town is unscored -- every one has at least income and schools --
+    // so this uses a synthetic town to reach the branch.
     const unscored = {
       geoid: '9999999999', town: 'Nowhere', state: 'NJ' as const, county: null,
       lat: null, lon: null, values: {},
@@ -471,7 +471,6 @@ describeWithData('FactorWeights', () => {
       factors: {
         ...DEFAULT_CONFIG.factors,
         jewish_community: { ...DEFAULT_CONFIG.factors.jewish_community!, weight: 0 },
-        healthcare_index: { ...DEFAULT_CONFIG.factors.healthcare_index!, weight: 0 },
       },
     };
     const off = renderToString(

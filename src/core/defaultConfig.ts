@@ -12,10 +12,10 @@ export const DEFAULT_CONFIG: AppConfig = {
     minPopulation: 5_000,
     maxHomePrice: 1_500_000,
     /**
-     * 0.5, not 0.6. Income, insured rate, home price, and schools together come
-     * to exactly half the total weight, so a 0.6 floor hides every town that is
-     * not hand-seeded -- which is every town discovery finds. Raise it once
-     * commute and healthcare are connected.
+     * 0.5. The one hand-seeded factor (Jewish community) carries 3 of the 15
+     * weight and exists for 11 towns, so a fully measured discovered town tops
+     * out at 0.8 -- and one without a Zillow price at about 0.67. A higher floor
+     * would hide much of what discovery finds.
      */
     minCoverage: 0.5,
     /** Train only by default — it is the mode with real, validated schedule data. */
@@ -87,12 +87,12 @@ export const DEFAULT_CONFIG: AppConfig = {
         'How much park and nature reserve lies within a few kilometres of the centre — room to walk, play, and get outside.',
       source: 'OpenStreetMap — hectares of park within 3 km of the centre',
     },
-    healthcare_index: {
+    hospital_stars: {
       mode: 'higher_better', weight: 1,
-      label: 'Healthcare', short: 'Health',
+      label: 'Hospital quality', short: 'Hospital',
       description:
-        'How reachable and well-rated nearby hospitals and medical care are.',
-      source: 'curated — CMS Care Compare pending',
+        "The best Medicare star rating among emergency hospitals within 10 km — a measure of safety and outcomes, not of a hospital's reputation.",
+      source: 'CMS Care Compare — best ER hospital within 10 km; matches researched scores ~0.7',
     },
     household_income: {
       mode: 'higher_better', weight: 0.5,
@@ -100,13 +100,6 @@ export const DEFAULT_CONFIG: AppConfig = {
       description:
         "Median household income — a proxy for the area's affluence and economic stability.",
       source: 'Census ACS B19013 — measured', verified: '2026-07-18',
-    },
-    insured_rate: {
-      mode: 'higher_better', weight: 0.5,
-      label: 'Insured rate', short: 'Insured',
-      description:
-        'The share of residents with health insurance — a proxy for economic security and access to care.',
-      source: 'Census ACS S2701 — measured', verified: '2026-07-18',
     },
   },
 };
@@ -132,9 +125,8 @@ export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
   // default $1.5M ceiling a good share of towns land in four figures here.
   median_home_price: (v) => `$${Math.round(v / 1000).toLocaleString()}k`,
   effective_tax_rate: (v) => `${v.toFixed(2)}%`,
-  healthcare_index: (v) => v.toFixed(1),
+  hospital_stars: (v) => (v === 0 ? 'none' : `${v.toFixed(0)}★`),
   household_income: (v) => `$${(v / 1000).toFixed(0)}k`,
-  insured_rate: (v) => `${v.toFixed(1)}%`,
   population: (v) => v.toLocaleString(),
 };
 
@@ -151,9 +143,8 @@ export const FACTOR_CUTOFF: Record<string, { suffix: string; step: number; scale
   jewish_community: { suffix: '%', step: 5, scale: 1 },
   amenity_count: { suffix: '', step: 10, scale: 1 },
   park_hectares: { suffix: 'ha', step: 25, scale: 1 },
-  healthcare_index: { suffix: '', step: 0.5, scale: 1 },
+  hospital_stars: { suffix: '★', step: 1, scale: 1 },
   household_income: { suffix: 'K', step: 10, scale: 1000 },
-  insured_rate: { suffix: '%', step: 1, scale: 1 },
 };
 
 export const formatFactor = (key: string, v: number | null): string =>

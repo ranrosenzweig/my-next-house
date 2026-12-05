@@ -82,7 +82,7 @@ describe('share URL round trip', () => {
     // A link made before some factor existed cannot mention it; the merge must
     // still produce that factor at its default rather than dropping it.
     const restored = applyLink(encodeConfig(tuned()));
-    expect(restored.factors.healthcare_index).toEqual(DEFAULT_CONFIG.factors.healthcare_index);
+    expect(restored.factors.hospital_stars).toEqual(DEFAULT_CONFIG.factors.hospital_stars);
     expect(restored.ui).toEqual(DEFAULT_CONFIG.ui);
   });
 
