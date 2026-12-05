@@ -293,8 +293,41 @@ describeWithData('Results', () => {
   it('gives every column an explicit width so the table need not scroll', () => {
     expect(html).toContain('<colgroup>');
     const cols = (html.match(/<col /g) ?? []).length;
-    // rank, town, county, score + one per factor + coverage
-    expect(cols).toBe(Object.keys(DEFAULT_CONFIG.factors).length + 5);
+    // rank, town, county, score (coverage rides under it) + one per factor
+    expect(cols).toBe(Object.keys(DEFAULT_CONFIG.factors).length + 4);
+  });
+
+  it('flags exactly the shown towns ranked without a home price', () => {
+    // The #1 town once ranked with no price at all, its gap visible only in a
+    // last column a phone never scrolled to.
+    const shown = ranked.filter((t) => t.ranked).slice(0, DEFAULT_CONFIG.ui.rowsPerPage);
+    const missing = shown.filter((t) => !Number.isFinite(t.values.median_home_price ?? null));
+    expect(missing.length).toBeGreaterThan(0);
+    expect((html.match(/class="flag"/g) ?? []).length).toBe(missing.length);
+  });
+
+  it('does not flag a missing price that carries no weight', () => {
+    const config = {
+      ...DEFAULT_CONFIG,
+      factors: {
+        ...DEFAULT_CONFIG.factors,
+        median_home_price: { ...DEFAULT_CONFIG.factors.median_home_price!, weight: 0 },
+      },
+    };
+    const unweighted = renderToString(
+      <Results
+        towns={rankTowns(allTowns, config)}
+        config={config}
+        exclusions={exclusions}
+        totalTowns={allTowns.length}
+        onWeight={noop}
+        onMin={noop}
+        onUi={noop}
+        onCommuteModes={noop}
+        onOpenSettings={noop}
+      />,
+    );
+    expect(unweighted).not.toContain('class="flag"');
   });
 });
 

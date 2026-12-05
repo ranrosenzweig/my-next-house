@@ -252,7 +252,6 @@ col.c-town { width: 15%; }
 col.c-county { width: 9%; }
 col.c-score { width: 13%; }
 col.c-factor { width: auto; }
-col.c-cov { width: 52px; }
 td.town-cell, td.county-cell { white-space: normal; word-break: break-word; }
 thead th.numeric, td.numeric { text-align: right; font-variant-numeric: tabular-nums; }
 thead th:hover { color: var(--text-secondary); }
@@ -391,6 +390,12 @@ tbody tr:hover .factor-bar-fill { opacity: 1; }
 .coverage .dot { font-size: 10px; line-height: 1; }
 .coverage.full .dot { color: var(--good); }
 .coverage.partial .dot { color: var(--warning); }
+/* Coverage sits under the score it qualifies; a flag names the gap that matters most. */
+.score-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 3px; color: var(--text-secondary); }
+.score-sub .flag {
+  font-size: 11px; line-height: 1.4; padding: 0 5px; border-radius: 4px;
+  border: 1px solid var(--warning); color: var(--text-primary); white-space: nowrap;
+}
 
 /* A score is a rank within the current result set, not a property of the town.
    Quieter than the exclusion callouts -- it is a standing caveat, not news. */
@@ -668,7 +673,7 @@ button.action:hover { background: var(--accent-wash); }
      screen. Collapsed rather than removed, so every cell keeps its col. */
   col.c-town { width: 128px; }
   col.c-county { width: 0; }
-  col.c-score { width: 100px; }
+  col.c-score { width: 112px; }
   thead th:nth-child(3), td.county-cell {
     padding: 0; visibility: hidden; overflow: hidden; white-space: nowrap;
   }
