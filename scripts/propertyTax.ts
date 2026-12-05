@@ -14,8 +14,10 @@
  *
  * Names are not unique: NJ has six "Washington" municipalities, and Warren
  * County alone holds two (a township and a borough) at different rates. Census
- * cleans the municipal type off the name, so those two collapse to one key that
- * cannot be told apart -- that key is dropped to null rather than guessed.
+ * cleans the municipal type off the name, so those two collapse to one key. The
+ * type is matched instead -- the table's BORO/TWP against Census's borough/
+ * township -- which resolves all 16 such pairs; one that still cannot be told
+ * apart is dropped to null rather than guessed.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,9 +53,19 @@ function norm(s: string): string {
  * "Egg Harbor". "TWNSHP" and "TR HLS" are the table's own abbreviations.
  */
 const TYPE = /\s+(city|town|township|twp|twnshp|twsp|borough|boro|village|vlg|cdp)$/i;
-function parseDistrict(raw: string): { base: string; isCity: boolean } {
+/** The table's type abbreviations, in Census's words. */
+const KIND: Record<string, string> = {
+  city: 'city', town: 'town', township: 'township', twp: 'township', twnshp: 'township',
+  twsp: 'township', borough: 'borough', boro: 'borough', village: 'village', vlg: 'village', cdp: 'CDP',
+};
+function parseDistrict(raw: string): { base: string; isCity: boolean; kind: string | null } {
   const m = TYPE.exec(raw);
-  return { base: m ? raw.slice(0, m.index).trim() : raw.trim(), isCity: m?.[1]?.toLowerCase() === 'city' };
+  const type = m?.[1]?.toLowerCase();
+  return {
+    base: m ? raw.slice(0, m.index).trim() : raw.trim(),
+    isCity: type === 'city',
+    kind: type ? (KIND[type] ?? null) : null,
+  };
 }
 
 /**
@@ -87,20 +99,23 @@ export interface TaxResult {
 }
 
 export function fetchPropertyTaxRates(
-  towns: { geoid: string; town: string; county: string | null; state: 'NJ' | 'NY' }[],
+  towns: { geoid: string; town: string; kind?: string | null; county: string | null; state: 'NJ' | 'NY' }[],
 ): TaxResult {
-  // Census town set per county: normalized name -> the GEOIDs that share it.
-  // A name shared by two towns in one county (Freehold borough vs township,
-  // both cleaned to "Freehold") cannot be told apart and is left unresolved.
+  // Census town set per county: normalized name -> the GEOIDs that share it,
+  // and the same keyed with the municipal type, for a name two towns in one
+  // county share (Freehold borough vs township, both cleaned to "Freehold").
   const census = new Map<string, Map<string, Set<string>>>();
+  const add = (byName: Map<string, Set<string>>, k: string, geoid: string) => {
+    let geoids = byName.get(k);
+    if (!geoids) byName.set(k, (geoids = new Set()));
+    geoids.add(geoid);
+  };
   for (const t of towns) {
     if (t.state !== 'NJ' || !t.county) continue;
     let byName = census.get(t.county);
     if (!byName) census.set(t.county, (byName = new Map()));
-    const k = norm(t.town);
-    let geoids = byName.get(k);
-    if (!geoids) byName.set(k, (geoids = new Set()));
-    geoids.add(t.geoid);
+    add(byName, norm(t.town), t.geoid);
+    if (t.kind) add(byName, `${norm(t.town)}|${t.kind}`, t.geoid);
   }
 
   // Resolve each rate to a GEOID via the Census set. A GEOID reached by two
@@ -113,10 +128,12 @@ export function fetchPropertyTaxRates(
     const byName = census.get(row.county!);
     if (!byName) continue;
 
-    const { base, isCity } = parseDistrict(row.district!);
+    const { base, isCity, kind } = parseDistrict(row.district!);
     // A *-City town keeps "City" (Egg Harbor City); a plain city drops it
     // (Hoboken). Prefer the "<base> city" town, and only when it really exists.
-    const geoids = (isCity && byName.get(norm(`${base} city`))) || byName.get(norm(base));
+    let geoids = (isCity && byName.get(norm(`${base} city`))) || byName.get(norm(base));
+    // A shared name: let the type decide, and only if it names exactly one.
+    if (geoids && geoids.size > 1 && kind) geoids = byName.get(`${norm(base)}|${kind}`);
     if (!geoids || geoids.size !== 1) continue;
 
     const geoid = [...geoids][0]!;

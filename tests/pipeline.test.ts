@@ -21,7 +21,7 @@ import {
 
 type Row = CensusRow & { state: StateCode };
 const row = (geoid: string, town: string, county: string | null, population: number, state: StateCode = 'NJ'): Row =>
-  ({ geoid, town, county, population, household_income: null, acs_tax_rate: null, acs_home_value: null, state });
+  ({ geoid, town, kind: null, county, population, household_income: null, acs_tax_rate: null, acs_home_value: null, state });
 
 describe('toNumber: ACS null handling', () => {
   it('reads the Census "no estimate" sentinels as null, never as a number', () => {

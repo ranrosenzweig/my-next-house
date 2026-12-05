@@ -107,6 +107,15 @@ export function cleanName(name: string): string {
 }
 
 /**
+ * The municipal type `cleanName` strips -- "borough" in "Chatham borough, ..."
+ * -- lowercased, or null. Kept because it is the only thing that tells apart a
+ * borough and township of one name in one county.
+ */
+export function municipalType(name: string): string | null {
+  return /\s(city|town|township|borough|village|CDP)$/i.exec(name.split(',')[0] ?? '')?.[1]?.toLowerCase() ?? null;
+}
+
+/**
  * Census NAME carries the county for NJ county subdivisions -- "Livingston
  * township, Essex County, New Jersey" -- but not for NY places, which can
  * straddle county lines. Returns null when it is not there to be had.
@@ -119,6 +128,8 @@ export function countyFromName(name: string): string | null {
 export interface CensusRow {
   geoid: string;
   town: string;
+  /** Census municipal type ("borough", "township", ...); see `municipalType`. */
+  kind: string | null;
   /** Present for NJ only; used to disambiguate duplicate town names. */
   county: string | null;
   population: Measure;
@@ -156,6 +167,7 @@ async function fetchState(state: StateCode): Promise<CensusRow[]> {
       return {
         geoid,
         town: cleanName(row[0]!),
+        kind: municipalType(row[0]!),
         county: countyFromName(row[0]!),
         population: toNumber(row[1]),
         household_income: toNumber(row[2]),
