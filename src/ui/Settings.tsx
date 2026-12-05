@@ -134,8 +134,13 @@ function ThousandsInput({
         min={0}
         value={Math.round(value / 1000)}
         onChange={(e) => onChange(Number(e.target.value) * 1000)}
+        // The unit is the difference between 900 and 900,000; a screen reader
+        // reads the field's label and value but not the text beside it.
+        aria-describedby={`${id}-unit`}
       />
-      <span className="k-suffix">K USD</span>
+      <span className="k-suffix" id={`${id}-unit`}>
+        K USD
+      </span>
     </div>
   );
 }
@@ -223,8 +228,11 @@ export function Settings({ config, towns, onTarget, onSearch, onUi, onReset }: P
               min={0}
               value={config.search.maxCommuteMinutes}
               onChange={(e) => onSearch({ maxCommuteMinutes: Number(e.target.value) })}
+              aria-describedby="maxCommute-unit"
             />
-            <span className="k-suffix">min</span>
+            <span className="k-suffix" id="maxCommute-unit">
+              min
+            </span>
           </div>
         </div>
 
@@ -241,8 +249,11 @@ export function Settings({ config, towns, onTarget, onSearch, onUi, onReset }: P
               min={0}
               value={config.search.minPopulation}
               onChange={(e) => onSearch({ minPopulation: Number(e.target.value) })}
+              aria-describedby="minPop-unit"
             />
-            <span className="k-suffix">people</span>
+            <span className="k-suffix" id="minPop-unit">
+              people
+            </span>
           </div>
         </div>
 
@@ -262,8 +273,11 @@ export function Settings({ config, towns, onTarget, onSearch, onUi, onReset }: P
               step={5}
               value={Math.round(config.search.minCoverage * 100)}
               onChange={(e) => onSearch({ minCoverage: Number(e.target.value) / 100 })}
+              aria-describedby="minCoverage-unit"
             />
-            <span className="k-suffix">%</span>
+            <span className="k-suffix" id="minCoverage-unit">
+              %
+            </span>
           </div>
         </div>
       </fieldset>

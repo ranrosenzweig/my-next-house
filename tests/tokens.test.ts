@@ -61,16 +61,14 @@ const contrast = (a: string, b: string) => {
 };
 
 /** Text-role tokens held to the standard. */
-const TEXT_TOKENS = ['--text-primary', '--text-secondary', '--good', '--warning'];
+const TEXT_TOKENS = ['--text-primary', '--text-secondary', '--text-muted', '--meter', '--good', '--warning'];
 
-/**
- * Text-role tokens that do not clear 4.5:1 today, with the ratio each currently
- * scores on the light surface. Pinned rather than dropped: fixing either changes
- * the appearance of the whole app -- `--text-muted` carries every secondary line
- * and `--meter` every link -- and there is no browser here to check the result.
- * The pin means they cannot quietly get worse while they wait.
- */
-const KNOWN_BELOW = { '--text-muted': 3.49, '--meter': 4.3 };
+/** `rgba(r, g, b, a)` laid over an opaque hex, as the browser paints it. */
+const over = (rgba: string, hex: string) => {
+  const [r, g, b, a] = rgba.match(/[\d.]+/g)!.map(Number) as [number, number, number, number];
+  const base = srgb(hex);
+  return '#' + [r, g, b].map((c, i) => Math.round(c * a + base[i]! * (1 - a)).toString(16).padStart(2, '0')).join('');
+};
 
 describe('theme parity', () => {
   it('declares the same custom properties in both dark blocks', () => {
@@ -102,14 +100,23 @@ describe('contrast against the surface it sits on', () => {
         expect(contrast(value!, surface)).toBeGreaterThanOrEqual(4.5);
       });
     }
-  }
 
-  it('records the tokens still below the standard, so they cannot worsen', () => {
-    for (const [token, known] of Object.entries(KNOWN_BELOW)) {
-      const actual = contrast(light[token]!, light['--surface']!);
-      expect(actual, `${token} on the light surface`).toBeGreaterThanOrEqual(known);
-      // If one is fixed, this fails and the token moves up to TEXT_TOKENS.
-      expect(actual, `${token} now passes -- promote it to TEXT_TOKENS`).toBeLessThan(4.5);
+    // Hovered rows, the score breakdown and the filter callouts all sit on the
+    // translucent wash, which costs every text token a little contrast. Muted
+    // text failed there first.
+    const wash = over(tokens['--accent-wash']!, surface);
+    for (const token of TEXT_TOKENS) {
+      it(`${token} clears 4.5:1 on the ${theme} accent wash`, () => {
+        expect(contrast(tokens[token]!, wash)).toBeGreaterThanOrEqual(4.5);
+      });
     }
-  });
+
+    it(`field outlines clear 3:1 on the ${theme} surface (WCAG 1.4.11)`, () => {
+      expect(contrast(tokens['--control-border']!, surface)).toBeGreaterThanOrEqual(3);
+    });
+
+    it(`a selected mode chip's label clears 4.5:1 on the ${theme} meter fill`, () => {
+      expect(contrast(tokens['--page']!, tokens['--meter']!)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 });
