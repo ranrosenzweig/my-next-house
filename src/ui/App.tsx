@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { type KeyboardEvent, useEffect, useMemo, useState } from 'react';
 
 import { applyCommuteModes, explainExclusions, rankTowns } from '../core/score';
 import type { Town } from '../core/types';
@@ -13,6 +13,12 @@ interface Dataset {
 }
 
 type Tab = 'results' | 'glossary' | 'settings';
+
+const TABS: [Tab, string][] = [
+  ['results', 'Results'],
+  ['glossary', 'Glossary'],
+  ['settings', 'Settings'],
+];
 
 /**
  * Copies the current URL, which `useConfig` keeps as a snapshot of the search.
@@ -45,6 +51,15 @@ export function App() {
   const [tab, setTab] = useState<Tab>('results');
   const [data, setData] = useState<Dataset | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const onTabKey = (e: KeyboardEvent) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    const i = TABS.findIndex(([id]) => id === tab);
+    const next = TABS[(i + step + TABS.length) % TABS.length]![0];
+    setTab(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  };
 
   useEffect(() => {
     fetch('/data/towns.json')
@@ -106,16 +121,23 @@ export function App() {
         )}
       </header>
 
-      <nav className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'results'} onClick={() => setTab('results')}>
-          Results
-        </button>
-        <button role="tab" aria-selected={tab === 'glossary'} onClick={() => setTab('glossary')}>
-          Glossary
-        </button>
-        <button role="tab" aria-selected={tab === 'settings'} onClick={() => setTab('settings')}>
-          Settings
-        </button>
+      {/* ARIA tabs pattern: arrow keys move between tabs and only the selected
+          one is in the Tab order, which is what a screen reader announcing
+          "tab, 1 of 3" leads its user to expect. */}
+      <nav className="tabs" role="tablist" onKeyDown={onTabKey}>
+        {TABS.map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            id={`tab-${id}`}
+            aria-controls={`panel-${id}`}
+            tabIndex={tab === id ? 0 : -1}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
       </nav>
 
       {error && (
@@ -141,7 +163,12 @@ export function App() {
           map had been panned to. The other two tabs are cheap and stay
           conditional, so this costs one hidden subtree, not three. */}
       {data && (
-        <div hidden={tab !== 'results'}>
+        <div
+          role="tabpanel"
+          id="panel-results"
+          aria-labelledby="tab-results"
+          hidden={tab !== 'results'}
+        >
           <Results
             towns={ranked}
             config={config}
@@ -157,16 +184,22 @@ export function App() {
       )}
       {/* Given the ranked set, so coverage and the peer count are the real ones
           the scorer used rather than a description of them. */}
-      {data && tab === 'glossary' && <Glossary config={config} towns={ranked} />}
+      {data && tab === 'glossary' && (
+        <div role="tabpanel" id="panel-glossary" aria-labelledby="tab-glossary">
+          <Glossary config={config} towns={ranked} />
+        </div>
+      )}
       {data && tab === 'settings' && (
-        <Settings
-          config={config}
-          towns={data.towns}
-          onTarget={setTarget}
-          onSearch={setSearch}
-          onUi={setUi}
-          onReset={reset}
-        />
+        <div role="tabpanel" id="panel-settings" aria-labelledby="tab-settings">
+          <Settings
+            config={config}
+            towns={data.towns}
+            onTarget={setTarget}
+            onSearch={setSearch}
+            onUi={setUi}
+            onReset={reset}
+          />
+        </div>
       )}
     </div>
   );

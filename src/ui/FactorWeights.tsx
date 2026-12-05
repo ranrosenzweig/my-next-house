@@ -67,9 +67,16 @@ function Cutoff({
         onChange={(e) =>
           onMin(factorKey, e.target.value === '' ? undefined : Number(e.target.value) * unit.scale)
         }
-        aria-label={`${label} minimum`}
+        // Leads with the visible label: a name that drops it fails speech
+        // input ("click exclude below") and reads differently from the screen.
+        aria-label={`Exclude below, ${label}`}
+        aria-describedby={unit.suffix ? `${id}-unit` : undefined}
       />
-      {unit.suffix && <span className="cutoff-suffix">{unit.suffix}</span>}
+      {unit.suffix && (
+        <span className="cutoff-suffix" id={`${id}-unit`}>
+          {unit.suffix}
+        </span>
+      )}
     </div>
   );
 }

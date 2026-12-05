@@ -169,6 +169,42 @@ await page.waitForTimeout(3300);
 const afterTimeout = await page.$$eval('tbody tr.selected', (r) => r.length);
 check(afterTimeout === 0, 'the highlight clears after 3s', `${afterTimeout} still selected`);
 
+// Keyboard. Leaflet puts every pin in the Tab order; Enter on one did nothing,
+// and once it did, the re-render rebuilt every pin and dropped focus to <body>.
+console.log('Keyboard');
+const pin = page.locator('.leaflet-interactive').nth(3);
+await pin.focus();
+await page.keyboard.press('Enter');
+await page.waitForTimeout(300);
+const pinKeys = await page.evaluate(() => ({
+  selected: document.querySelectorAll('tbody tr.selected').length,
+  focusedPin: document.activeElement?.getAttribute('role') === 'button' &&
+    document.activeElement.classList.contains('leaflet-interactive'),
+  name: document.activeElement?.getAttribute('aria-label') ?? '',
+}));
+check(
+  pinKeys.selected === 1 && pinKeys.focusedPin && pinKeys.name.length > 0,
+  'Enter on a named map pin selects its row and keeps focus',
+  JSON.stringify(pinKeys),
+);
+await page.waitForTimeout(3300); // let the highlight clear
+
+// Arrow keys move between tabs, and only the selected tab is a Tab stop.
+await page.getByRole('tab', { name: 'Results' }).focus();
+await page.keyboard.press('ArrowRight');
+const arrowed = await page.evaluate(() => ({
+  focused: document.activeElement?.textContent,
+  selected: document.querySelector('[role=tab][aria-selected=true]')?.textContent,
+  stops: document.querySelectorAll('[role=tab][tabindex="0"]').length,
+  panel: !!document.querySelector('[role=tabpanel]#panel-glossary'),
+}));
+check(
+  arrowed.focused === 'Glossary' && arrowed.selected === 'Glossary' && arrowed.stops === 1 && arrowed.panel,
+  'arrow keys move between tabs and show the panel',
+  JSON.stringify(arrowed),
+);
+await page.keyboard.press('ArrowLeft');
+
 // Hovering a results row previews its town on the map by opening the marker's
 // tooltip. Leaflet tooltips are opened imperatively here, so only a browser
 // shows them -- the suite renders no map at all.
@@ -419,6 +455,23 @@ check(
   'the town column holds its place when the table scrolls',
   `left ${sticky.before} -> ${sticky.after} after scrolling ${sticky.scrolled}px`,
 );
+
+// Tabbing back across the sort headers scrolled each one straight under the
+// sticky town column, hiding the focused control completely (WCAG 2.4.11).
+const lastHeader = touchPage.locator('.sort-button').last();
+await lastHeader.focus();
+const hiddenHeaders = [];
+for (let i = 0; i < 11; i++) {
+  await touchPage.keyboard.press('Shift+Tab');
+  await touchPage.waitForTimeout(150);
+  const h = await touchPage.evaluate(() => {
+    const el = document.activeElement;
+    const edge = document.querySelector('thead th:nth-child(2)').getBoundingClientRect().right;
+    return el.closest('th') && el.getBoundingClientRect().left < edge - 1 ? el.textContent : null;
+  });
+  if (h) hiddenHeaders.push(h);
+}
+check(hiddenHeaders.length === 0, 'a focused sort header is never under the sticky column', hiddenHeaders.join(', '));
 
 // Sorting is reachable by tapping a header, but the caret that says so rested
 // at zero opacity and only appeared on hover -- which a touch screen never
