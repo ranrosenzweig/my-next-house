@@ -104,8 +104,11 @@ out body;`;
   throw new Error(`Overpass box ${index}: ${lastErr}`);
 }
 
+// Module level, not inside haversineKm: tsx wraps every inner function in a
+// name-setting helper, so defining it per call adds that cost to every call.
+const toRad = (d: number) => (d * Math.PI) / 180;
+
 export function haversineKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
-  const toRad = (d: number) => (d * Math.PI) / 180;
   const dLat = toRad(bLat - aLat);
   const dLon = toRad(bLon - aLon);
   const h = Math.sin(dLat / 2) ** 2 +
