@@ -153,73 +153,77 @@ export function App() {
         ))}
       </nav>
 
-      {error && (
-        <div className="panel">
-          <div className="empty">
-            Could not load <code>/data/towns.json</code> — {error}.
-            <br />
-            Run <code>npm run pipeline</code> to build it.
+      {/* The landmark screen-reader users jump to; the masthead and tabs
+          above it are navigation, not content (WCAG 1.3.1, 2.4.1). */}
+      <main>
+        {error && (
+          <div className="panel">
+            <div className="empty">
+              Could not load <code>/data/towns.json</code> — {error}.
+              <br />
+              Run <code>npm run pipeline</code> to build it.
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {!error && !data && (
-        <div className="panel">
-          <div className="empty">Loading towns…</div>
-        </div>
-      )}
+        {!error && !data && (
+          <div className="panel">
+            <div className="empty">Loading towns…</div>
+          </div>
+        )}
 
-      {/* Hidden rather than unmounted, alone among the three. Unmounting it took
-          the Leaflet map with it, so every return from Settings rebuilt the map
-          from scratch -- tile layer, 50 markers, fitBounds -- which measured
-          ~600ms of a ~1s tab switch on a mid-range phone, and lost wherever the
-          map had been panned to. The other two tabs are cheap and stay
-          conditional, so this costs one hidden subtree, not three. */}
-      {data && (
-        <div
-          role="tabpanel"
-          id="panel-results"
-          aria-labelledby="tab-results"
-          hidden={tab !== 'results'}
-        >
-          <FactorWeights
-            config={config}
-            towns={ranked}
-            onWeight={setWeight}
-            onMin={setMin}
-            onUi={setUi}
-            onCommuteModes={setCommuteModes}
-            profileActions={profileActions}
-          />
-          <Results
-            towns={ranked}
-            config={view}
-            exclusions={exclusions}
-            totalTowns={data.towns.length}
-            onUi={setUi}
-            onOpenSettings={openSettings}
-          />
-        </div>
-      )}
-      {/* Given the ranked set, so coverage and the peer count are the real ones
-          the scorer used rather than a description of them. */}
-      {data && tab === 'glossary' && (
-        <div role="tabpanel" id="panel-glossary" aria-labelledby="tab-glossary">
-          <Glossary config={config} towns={ranked} />
-        </div>
-      )}
-      {data && tab === 'settings' && (
-        <div role="tabpanel" id="panel-settings" aria-labelledby="tab-settings">
-          <Settings
-            config={config}
-            towns={data.towns}
-            onTarget={setTarget}
-            onSearch={setSearch}
-            onUi={setUi}
-            onReset={reset}
-          />
-        </div>
-      )}
+        {/* Hidden rather than unmounted, alone among the three. Unmounting it took
+            the Leaflet map with it, so every return from Settings rebuilt the map
+            from scratch -- tile layer, 50 markers, fitBounds -- which measured
+            ~600ms of a ~1s tab switch on a mid-range phone, and lost wherever the
+            map had been panned to. The other two tabs are cheap and stay
+            conditional, so this costs one hidden subtree, not three. */}
+        {data && (
+          <div
+            role="tabpanel"
+            id="panel-results"
+            aria-labelledby="tab-results"
+            hidden={tab !== 'results'}
+          >
+            <FactorWeights
+              config={config}
+              towns={ranked}
+              onWeight={setWeight}
+              onMin={setMin}
+              onUi={setUi}
+              onCommuteModes={setCommuteModes}
+              profileActions={profileActions}
+            />
+            <Results
+              towns={ranked}
+              config={view}
+              exclusions={exclusions}
+              totalTowns={data.towns.length}
+              onUi={setUi}
+              onOpenSettings={openSettings}
+            />
+          </div>
+        )}
+        {/* Given the ranked set, so coverage and the peer count are the real ones
+            the scorer used rather than a description of them. */}
+        {data && tab === 'glossary' && (
+          <div role="tabpanel" id="panel-glossary" aria-labelledby="tab-glossary">
+            <Glossary config={config} towns={ranked} />
+          </div>
+        )}
+        {data && tab === 'settings' && (
+          <div role="tabpanel" id="panel-settings" aria-labelledby="tab-settings">
+            <Settings
+              config={config}
+              towns={data.towns}
+              onTarget={setTarget}
+              onSearch={setSearch}
+              onUi={setUi}
+              onReset={reset}
+            />
+          </div>
+        )}
+      </main>
     </div>
   );
 }
