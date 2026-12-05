@@ -119,6 +119,19 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
     };
   }, [hoverRef]);
 
+  // Leaflet opens a pin's tooltip on hover or focus and has no key to close it;
+  // Escape closes it, and the row-hover preview, without moving anything
+  // (WCAG 1.4.13). Pointing at or focusing a pin again reopens it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      markers.current.forEach((m) => m.closeTooltip());
+      clearPreview();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
   const plottable = useMemo(
     () => towns.filter((t) => t.lat !== null && t.lon !== null && t.score !== null),
     [towns],
