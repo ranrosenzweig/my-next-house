@@ -280,6 +280,13 @@ async function fetchZhvi(): Promise<ZhviIndex> {
  * Names repeat -- NJ has six Washington townships -- so a bare name match is
  * only trusted when the name is unique on our side. Ambiguous names with no
  * county to disambiguate return null rather than an arbitrary town's price.
+ *
+ * The county does not always settle it either: a borough and a township of
+ * the same name can share one (Chatham, Freehold, Shrewsbury -- 16 pairs),
+ * and both clean to one name. Zillow has a single row for that name, so it is
+ * one of the pair's price and both took it -- Shrewsbury township, 1,200
+ * people, got the borough's $1.0M against a Census $163k. `ambiguous` holds
+ * those `name|state|county` keys too, and they are left null for ACS to fill.
  */
 export function lookupZhvi(
   town: CensusRow & { state: StateCode },
@@ -287,6 +294,7 @@ export function lookupZhvi(
   ambiguousNames: Set<string>,
 ): number | null {
   if (town.county) {
+    if (ambiguousNames.has(`${town.town}|${town.state}|${town.county}`)) return null;
     const exact = zhvi.byCounty.get(`${town.town}|${town.state}|${town.county}`);
     if (exact !== undefined) return exact;
   }
@@ -417,10 +425,11 @@ async function main() {
   const nyCounty = await fetchNyPlaceCounty();
 
   // Names that repeat within a state cannot be matched on name alone.
+  // Within a county too: a borough and township of one name share a county.
   const nameCounts = new Map<string, number>();
   for (const c of census) {
-    const k = `${c.town}|${c.state}`;
-    nameCounts.set(k, (nameCounts.get(k) ?? 0) + 1);
+    for (const k of [`${c.town}|${c.state}`, ...(c.county ? [`${c.town}|${c.state}|${c.county}`] : [])])
+      nameCounts.set(k, (nameCounts.get(k) ?? 0) + 1);
   }
   const ambiguousNames = new Set([...nameCounts].filter(([, n]) => n > 1).map(([k]) => k));
 

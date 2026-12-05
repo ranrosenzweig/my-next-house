@@ -81,6 +81,17 @@ describe('lookupZhvi: a home price never goes to the wrong same-named town', () 
   it('falls back to the bare name only when the name is unique', () => {
     expect(lookupZhvi(row('4', 'Livingston', 'Essex County', 1), zhvi, ambiguous)).toBe(900_000);
   });
+
+  it('leaves both null when a borough and township share a name and a county', () => {
+    // Zillow's one "Shrewsbury" row was given to both; it is only one of them.
+    const index: ZhviIndex = {
+      byCounty: new Map([['Shrewsbury|NJ|Monmouth County', 1_000_000]]),
+      byName: new Map([['Shrewsbury|NJ', 1_000_000]]),
+      asOf: '2026-10-31',
+    };
+    const both = new Set(['Shrewsbury|NJ', 'Shrewsbury|NJ|Monmouth County']);
+    expect(lookupZhvi(row('5', 'Shrewsbury', 'Monmouth County', 4_000), index, both)).toBeNull();
+  });
 });
 
 describe('resolveSeed: a curated row lands on exactly one GEOID', () => {
