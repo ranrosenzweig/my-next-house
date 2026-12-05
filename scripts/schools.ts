@@ -21,7 +21,6 @@ import { join } from 'node:path';
 import { splitRow } from './csv';
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; my-next-house/0.1)' };
-const EDFACTS = 'https://www2.ed.gov/about/inits/ed/edfacts/data-files';
 const TIGER_SCHOOL =
   'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/School/MapServer';
 
@@ -47,26 +46,18 @@ export function parseProficiency(raw: string): number | null {
   return null;
 }
 
-async function download(file: string, url: string): Promise<string> {
-  mkdirSync(join('data', 'cache'), { recursive: true });
-  const path = join('data', 'cache', file);
-  if (!existsSync(path)) {
-    const res = await fetch(url, { headers: UA });
-    // Host and status, never the full URL: these connectors carry keys in the
-    // query string (see pipeline.ts), and a URL in an error message is how a
-    // key reaches a log. EDFacts needs no key, but the next connector might.
-    if (!res.ok) throw new Error(`${new URL(url).host} ${file} -> HTTP ${res.status}`);
-    writeFileSync(path, Buffer.from(await res.arrayBuffer()));
-  }
-  return readFileSync(path, 'utf8');
-}
+/**
+ * The EDFacts files, vendored. ed.gov began answering HTTP 403 for them, so a
+ * fresh clone could not build the app's heaviest factor. SY2017-18 is fixed, so
+ * a committed copy never goes stale. Trimmed to what this reads -- NJ and NY
+ * rows; STNAM, LEAID, LEANM and ALL_*PCTPROF_1718 -- from the originals at
+ * https://www2.ed.gov/about/inits/ed/edfacts/data-files/{math,rla}-achievement-lea-sy2017-18.csv
+ */
+const VENDOR = join('data', 'vendor');
 
 /** District LEAID -> percent proficient, for one subject. */
-async function fetchSubject(subject: 'math' | 'rla'): Promise<Map<string, number>> {
-  const text = await download(
-    `edfacts_${subject}_1718.csv`,
-    `${EDFACTS}/${subject}-achievement-lea-sy2017-18.csv`,
-  );
+export function fetchSubject(subject: 'math' | 'rla'): Map<string, number> {
+  const text = readFileSync(join(VENDOR, `edfacts_${subject}_1718_njny.csv`), 'utf8');
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
   const header = splitRow(lines[0]!);
   const iState = header.indexOf('STNAM');
@@ -92,6 +83,7 @@ function loadCache(): DistrictCache {
 }
 
 function saveCache(cache: DistrictCache): void {
+  mkdirSync(join('data', 'cache'), { recursive: true });
   writeFileSync(join('data', 'cache', 'town_districts.json'), JSON.stringify(cache));
 }
 
@@ -152,7 +144,7 @@ export interface SchoolResult {
 export async function fetchSchoolQuality(
   towns: { geoid: string; lat: number | null; lon: number | null }[],
 ): Promise<SchoolResult> {
-  const [math, rla] = await Promise.all([fetchSubject('math'), fetchSubject('rla')]);
+  const [math, rla] = [fetchSubject('math'), fetchSubject('rla')];
   const districts = await resolveDistricts(towns);
 
   const byTown = new Map<string, number>();

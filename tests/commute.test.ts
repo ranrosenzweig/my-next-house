@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { westOfHudson as amenitiesWest } from '../scripts/amenities';
 import { bestVia, type Station, timesToTerminal, westOfHudson as commuteWest } from '../scripts/commute';
 import { westOfHudson as recreationWest } from '../scripts/recreation';
-import { parseProficiency } from '../scripts/schools';
+import { fetchSubject, parseProficiency } from '../scripts/schools';
 
 const station = (lat: number, lon: number, minutes: number, terminal = false): Station =>
   ({ name: `${lat},${lon}`, lat, lon, minutes, feed: 'test', mode: 'train', ...(terminal ? { terminal } : {}) });
@@ -120,5 +120,17 @@ describe('parseProficiency: EDFacts suppressed bands', () => {
 
   it('leaves suppressed or unparseable cells null rather than zero', () => {
     for (const raw of ['', 'PS', '*', 'n/a', '-1']) expect(parseProficiency(raw)).toBeNull();
+  });
+});
+
+describe('vendored EDFacts files', () => {
+  // ed.gov answers 403 for the originals now, so these committed copies are the
+  // only source for the schools factor. A bad trim would quietly empty it.
+  it.each(['math', 'rla'] as const)('%s covers NJ and NY districts', (subject) => {
+    const byLea = fetchSubject(subject);
+    const leas = [...byLea.keys()];
+    expect(leas.filter((l) => l.startsWith('34')).length).toBeGreaterThan(400);
+    expect(leas.filter((l) => l.startsWith('36')).length).toBeGreaterThan(400);
+    expect([...byLea.values()].every((v) => v >= 0 && v <= 100)).toBe(true);
   });
 });
