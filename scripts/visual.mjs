@@ -309,6 +309,13 @@ for (const width of [1400, 1024, 768, 390]) {
   );
 }
 await page.setViewportSize({ width: 390, height: 900 });
+await page.waitForTimeout(250);
+// The score is the table's point; at 390px it once sat wholly off-screen behind
+// County, reachable only by scrolling the table sideways.
+const scoreRight = await page.evaluate(
+  () => document.querySelector('tbody .meter-value')?.getBoundingClientRect().right ?? Infinity,
+);
+check(scoreRight <= 390, 'the score is on screen at 390px', `right edge ${Math.round(scoreRight)}px`);
 await page.screenshot({ path: `${OUT}/narrow.png`, fullPage: true });
 await page.setViewportSize({ width: 1400, height: 1000 });
 

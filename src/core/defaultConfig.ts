@@ -69,7 +69,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       mode: 'lower_better', weight: 1.5,
       label: 'Property tax rate', short: 'Tax',
       description:
-        'Yearly property tax as a percentage of home value — the recurring cost of owning, on top of the price.',
+        "Yearly property tax as a percentage of home value — the recurring cost of owning, on top of the price. NJ figures are the state's official rates; NY figures are estimated from what owners report to the Census, and read low where co-ops are common.",
       source: 'NJ Div. of Taxation 2024 (exact); NY from Census ACS, validated ±0.18 pts',
       verified: '2026-07-22',
     },
@@ -91,8 +91,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       mode: 'higher_better', weight: 1,
       label: 'Hospital quality', short: 'Hospital',
       description:
-        "The best Medicare star rating among emergency hospitals within 10 km — a measure of safety and outcomes, not of a hospital's reputation.",
-      source: 'CMS Care Compare — best ER hospital within 10 km; matches researched scores ~0.7',
+        "The best Medicare star rating (1–5★) among emergency hospitals within 10 km — a measure of safety and outcomes, not of a hospital's reputation. About half of commutable towns have a 5★ hospital nearby, so this mostly flags the under-served ones.",
+      source: 'CMS Medicare stars (1–5) — best ER hospital within 10 km; correlates ~0.7 with researched scores',
     },
     household_income: {
       mode: 'higher_better', weight: 0.5,

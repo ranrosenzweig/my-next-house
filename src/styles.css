@@ -647,6 +647,22 @@ button.action:hover { background: var(--accent-wash); }
   /* Stacked, there is no column to hold open -- an invisible cell would just
      be a gap between the labels and the slider. */
   .cutoff-empty { display: none; }
+  /* The score is the point of the table, and at 390px it sat past the right
+     edge behind County: a phone saw names and counties and no ranking. County
+     gives way here (the state tag stays) so rank, town and score fit the
+     screen. Collapsed rather than removed, so every cell keeps its col. */
+  col.c-town { width: 128px; }
+  col.c-county { width: 0; }
+  col.c-score { width: 100px; }
+  thead th:nth-child(3), td.county-cell {
+    padding: 0; visibility: hidden; overflow: hidden; white-space: nowrap;
+  }
+  /* The breakdown spans the whole 1100px row; pinned to the visible width it
+     reads without scrolling the table sideways. The bar repeats the number
+     beside it, so it is what gives way. */
+  .why { position: sticky; left: 0; max-width: calc(100vw - 96px); white-space: normal; }
+  .why-list li { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; font-size: 12px; }
+  .why-strength .factor-bar { display: none; }
 }
 
 /* --- touch ---------------------------------------------------------------- */

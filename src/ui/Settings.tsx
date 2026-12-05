@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { type InputHTMLAttributes, useMemo, useState } from 'react';
 
 import type { AppConfig, Town } from '../core/types';
 import { countyKey } from '../core/types';
@@ -113,6 +113,37 @@ function ExcludeControl({
 }
 
 /**
+ * A number field that applies each value as it is typed, except the empty one.
+ *
+ * Clearing a field to retype it used to apply 0 on the way: a max price of 0
+ * excluded every town for a moment and wrote 0 into the share link. The text
+ * being edited is held locally, so an empty box stays empty while you type;
+ * on blur the field shows the value actually applied.
+ */
+function NumberInput({
+  value,
+  onValue,
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & {
+  value: number;
+  onValue: (n: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      {...rest}
+      type="number"
+      value={draft ?? value}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        if (e.target.value !== '') onValue(Number(e.target.value));
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+}
+
+/**
  * Money is entered in thousands -- "1000K" rather than "1000000". Values are
  * still stored in dollars; only the input is scaled.
  */
@@ -127,13 +158,12 @@ function ThousandsInput({
 }) {
   return (
     <div className="k-input">
-      <input
+      <NumberInput
         id={id}
-        type="number"
         step={25}
         min={0}
         value={Math.round(value / 1000)}
-        onChange={(e) => onChange(Number(e.target.value) * 1000)}
+        onValue={(n) => onChange(n * 1000)}
         // The unit is the difference between 900 and 900,000; a screen reader
         // reads the field's label and value but not the text beside it.
         aria-describedby={`${id}-unit`}
@@ -221,13 +251,12 @@ export function Settings({ config, towns, onTarget, onSearch, onUi, onReset }: P
             Towns with no commute estimate are kept, not excluded.
           </span>
           <div className="k-input">
-            <input
+            <NumberInput
               id="maxCommute"
-              type="number"
               step={5}
               min={0}
               value={config.search.maxCommuteMinutes}
-              onChange={(e) => onSearch({ maxCommuteMinutes: Number(e.target.value) })}
+              onValue={(n) => onSearch({ maxCommuteMinutes: n })}
               aria-describedby="maxCommute-unit"
             />
             <span className="k-suffix" id="maxCommute-unit">
@@ -242,13 +271,12 @@ export function Settings({ config, towns, onTarget, onSearch, onUi, onReset }: P
           </label>
           <span className="hint">Small places have unstable Census estimates.</span>
           <div className="k-input">
-            <input
+            <NumberInput
               id="minPop"
-              type="number"
               step={1000}
               min={0}
               value={config.search.minPopulation}
-              onChange={(e) => onSearch({ minPopulation: Number(e.target.value) })}
+              onValue={(n) => onSearch({ minPopulation: n })}
               aria-describedby="minPop-unit"
             />
             <span className="k-suffix" id="minPop-unit">
@@ -265,14 +293,13 @@ export function Settings({ config, towns, onTarget, onSearch, onUi, onReset }: P
             Share of factor weight that must be measured before a town is ranked.
           </span>
           <div className="k-input">
-            <input
+            <NumberInput
               id="minCoverage"
-              type="number"
               min={0}
               max={100}
               step={5}
               value={Math.round(config.search.minCoverage * 100)}
-              onChange={(e) => onSearch({ minCoverage: Number(e.target.value) / 100 })}
+              onValue={(n) => onSearch({ minCoverage: n / 100 })}
               aria-describedby="minCoverage-unit"
             />
             <span className="k-suffix" id="minCoverage-unit">
