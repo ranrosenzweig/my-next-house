@@ -7,6 +7,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseCsv, splitRow } from '../scripts/csv';
+import { DEFAULT_CONFIG, FACTOR_FORMAT } from '../src/core/defaultConfig';
+import { composite } from '../src/core/score';
 import {
   type CensusRow,
   cleanName,
@@ -21,7 +23,33 @@ import {
 
 type Row = CensusRow & { state: StateCode };
 const row = (geoid: string, town: string, county: string | null, population: number, state: StateCode = 'NJ'): Row =>
-  ({ geoid, town, county, population, household_income: null, acs_tax_rate: null, acs_home_value: null, state });
+  ({ geoid, town, county, population, household_income: null, acs_tax_rate: null, acs_home_value: null, median_rent: null, state });
+
+describe('median rent: the Census $3,501 cap', () => {
+  // ACS reports any median rent over $3,500 as 3501. Read as null, the factor
+  // would drop out for exactly the priciest towns and renormalize away, so a
+  // Rent profile would rank Scarsdale *better* for renters, not worse.
+  const town = (geoid: string, rent: string) => ({
+    geoid, town: geoid, state: 'NJ' as const, county: null, lat: null, lon: null,
+    values: { median_rent: toNumber(rent) },
+  });
+  const rentOnly = { median_rent: { ...DEFAULT_CONFIG.factors.median_rent!, weight: 1 } };
+
+  it('keeps the cap as a number and ranks that town as the most expensive', () => {
+    expect(toNumber('3501')).toBe(3501);
+    const [capped, mid, cheap] = composite(
+      [town('capped', '3501'), town('mid', '2200'), town('cheap', '1400')], rentOnly, 0,
+    ).map((t) => t.score);
+    expect(capped).not.toBeNull(); // measured, not renormalized away
+    expect(cheap!).toBeGreaterThan(mid!);
+    expect(mid!).toBeGreaterThan(capped!);
+  });
+
+  it('labels the cap as a floor, not a measured $3,501', () => {
+    expect(FACTOR_FORMAT.median_rent!(3501)).toBe('$3,500+');
+    expect(FACTOR_FORMAT.median_rent!(2953)).toBe('$2,953');
+  });
+});
 
 describe('toNumber: ACS null handling', () => {
   it('reads the Census "no estimate" sentinels as null, never as a number', () => {

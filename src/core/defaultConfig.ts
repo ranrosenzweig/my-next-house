@@ -102,6 +102,15 @@ export const DEFAULT_CONFIG: AppConfig = {
         "Median household income — a proxy for the area's affluence and economic stability.",
       source: 'Census ACS B19013 — measured', verified: '2026-07-18',
     },
+    // Weight 0: only a Rent profile turns it on, so default rankings are unchanged.
+    median_rent: {
+      mode: 'lower_better', weight: 0,
+      label: 'Median rent', short: 'Rent',
+      description:
+        'The median monthly rent, utilities included, across all renter households — sitting tenants as well as new leases, so it reads below what a newcomer would pay.',
+      source: 'Census ACS B25064 — tracks Zillow rents r=0.86; capped at $3,501',
+      verified: '2026-12-05',
+    },
   },
   profiles: { active: 'Default', saved: { Default: {} } },
 };
@@ -133,6 +142,8 @@ export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
   effective_tax_rate: (v) => `${v.toFixed(2)}%`,
   hospital_stars: (v) => (v === 0 ? 'none' : `${v.toFixed(0)}★`),
   household_income: (v) => `$${(v / 1000).toFixed(0)}k`,
+  // The Census cap: 3501 means "over $3,500", not a measured $3,501.
+  median_rent: (v) => (v >= 3501 ? '$3,500+' : `$${grouped.format(v)}`),
   population: (v) => grouped.format(v),
 };
 
