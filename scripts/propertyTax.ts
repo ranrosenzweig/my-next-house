@@ -33,6 +33,16 @@ const CSV = join('data', 'curated', 'nj_effective_tax_rates_2024.csv');
  * gaps; the few genuine abbreviations the table uses are expanded first.
  */
 const ABBREV: [RegExp, string][] = [
+  // Leading directions and Mount/Point: "E RUTHERFORD", "SO HACKENSACK", "MT HOLLY".
+  // Only as the first word, so "E RUTHERFORD" never falls back to Rutherford.
+  [/^ e /, 'east'],
+  [/^ so /, 'south'],
+  [/^ no /, 'north'],
+  [/^ mt /, 'mount'],
+  [/^ pt /, 'point'],
+  // Census "City of Orange", "Peapack and Gladstone"; the table "ORANGE", "PEAPACK GLADSTONE".
+  [/^ city of /, ''],
+  [/\band\b/g, ''],
   [/\bhghts\b/g, 'heights'],
   [/\bhts\b/g, 'heights'],
   [/\briv\b/g, 'river'],
@@ -52,11 +62,11 @@ function norm(s: string): string {
  * the suffix tells them apart -- Census keeps them as "Egg Harbor City" and
  * "Egg Harbor". "TWNSHP" and "TR HLS" are the table's own abbreviations.
  */
-const TYPE = /\s+(city|town|township|twp|twnshp|twsp|borough|boro|village|vlg|cdp)$/i;
+const TYPE = /\s+(city|town|township|twp|twnshp|twsp|borough|boro|bor|village|vlg|cdp)$/i;
 /** The table's type abbreviations, in Census's words. */
 const KIND: Record<string, string> = {
   city: 'city', town: 'town', township: 'township', twp: 'township', twnshp: 'township',
-  twsp: 'township', borough: 'borough', boro: 'borough', village: 'village', vlg: 'village', cdp: 'CDP',
+  twsp: 'township', borough: 'borough', boro: 'borough', bor: 'borough', village: 'village', vlg: 'village', cdp: 'CDP',
 };
 function parseDistrict(raw: string): { base: string; isCity: boolean; kind: string | null } {
   const m = TYPE.exec(raw);
@@ -128,10 +138,16 @@ export function fetchPropertyTaxRates(
     const byName = census.get(row.county!);
     if (!byName) continue;
 
-    const { base, isCity, kind } = parseDistrict(row.district!);
+    let { base, isCity, kind } = parseDistrict(row.district!);
     // A *-City town keeps "City" (Egg Harbor City); a plain city drops it
     // (Hoboken). Prefer the "<base> city" town, and only when it really exists.
     let geoids = (isCity && byName.get(norm(`${base} city`))) || byName.get(norm(base));
+    // A few rows carry two type words ("CALDWELL BORO TWP", "ORANGE CITY TWP"):
+    // if the name alone did not match, drop the second one too.
+    if (!geoids) {
+      const inner = parseDistrict(base);
+      if (inner.kind) ({ base } = inner), (geoids = byName.get(norm(base)));
+    }
     // A shared name: let the type decide, and only if it names exactly one.
     if (geoids && geoids.size > 1 && kind) geoids = byName.get(`${norm(base)}|${kind}`);
     if (!geoids || geoids.size !== 1) continue;
