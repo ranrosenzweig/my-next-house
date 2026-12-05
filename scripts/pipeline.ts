@@ -127,6 +127,12 @@ export interface CensusRow {
   acs_tax_rate: Measure;
   /** ACS B25077 median owner-reported home value, in ACS terms (not yet rescaled). */
   acs_home_value: Measure;
+  /**
+   * ACS B25064 median gross rent, all renter households. Top-coded: any median
+   * over $3,500 is reported as 3501, kept as that number -- it is a floor, and
+   * nulling it would drop the factor for exactly the most expensive towns.
+   */
+  median_rent: Measure;
 }
 
 /**
@@ -147,6 +153,8 @@ async function fetchState(state: StateCode): Promise<CensusRow[]> {
   }
   const value = await fetchCensus(DETAIL, 'NAME,B25077_001E,B25077_001M', state, `acs_${state}_${label}_value`);
   const homeValues = new Map(value.slice(1).map((row) => [geoidFrom(row, 3), toNumber(row[1])]));
+  const rent = await fetchCensus(DETAIL, 'NAME,B25064_001E,B25064_001M', state, `acs_${state}_${label}_rent`);
+  const rents = new Map(rent.slice(1).map((row) => [geoidFrom(row, 3), toNumber(row[1])]));
 
   // Geography columns follow the requested variables: NAME + 2 vars = index 3.
   return detail
@@ -161,6 +169,7 @@ async function fetchState(state: StateCode): Promise<CensusRow[]> {
         household_income: toNumber(row[2]),
         acs_tax_rate: taxRates.get(geoid) ?? null,
         acs_home_value: homeValues.get(geoid) ?? null,
+        median_rent: rents.get(geoid) ?? null,
       };
     })
     // "County subdivisions not defined" placeholders carry no people.
@@ -462,6 +471,7 @@ async function main() {
     const values: Record<string, Measure> = {
       population: row.population,
       household_income: row.household_income,
+      median_rent: row.median_rent,
     };
     for (const key of CURATED_NUMERIC) values[key] = seed ? toNumber(seed[key]) : null;
 
