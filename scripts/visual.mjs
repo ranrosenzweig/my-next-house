@@ -507,7 +507,12 @@ for (let i = 0; i < 11; i++) {
   const h = await touchPage.evaluate(() => {
     const el = document.activeElement;
     const edge = document.querySelector('thead th:nth-child(2)').getBoundingClientRect().right;
-    return el.closest('th') && el.getBoundingClientRect().left < edge - 1 ? el.textContent : null;
+    // The sticky headers themselves cannot be under the sticky column. Reached
+    // here on a phone, where County is collapsed and its header takes no focus.
+    const th = el.closest('th');
+    return th && !th.matches(':nth-child(-n+2)') && el.getBoundingClientRect().left < edge - 1
+      ? el.textContent
+      : null;
   });
   if (h) hiddenHeaders.push(h);
 }
