@@ -40,6 +40,14 @@ const allTowns = hasData
 const ranked = hasData ? rankTowns(allTowns, DEFAULT_CONFIG) : [];
 const exclusions = hasData ? explainExclusions(allTowns, DEFAULT_CONFIG) : null;
 
+// The ACS fallback prices ~97% of towns, so the default first page may hold
+// no priceless town at all. Strip the price from three of the top towns to
+// keep the "no price" flag exercised.
+const stripped = new Set(ranked.filter((t) => t.ranked).slice(0, 3).map((t) => t.geoid));
+const townsWithGaps = allTowns.map((t) =>
+  stripped.has(t.geoid) ? { ...t, values: { ...t.values, median_home_price: null } } : t,
+);
+
 const describeWithData = hasData
   ? describe
   : describe.skip; // run `npm run pipeline` first
@@ -289,10 +297,21 @@ describeWithData('Results', () => {
   it('flags exactly the shown towns ranked without a home price', () => {
     // The #1 town once ranked with no price at all, its gap visible only in a
     // last column a phone never scrolled to.
-    const shown = ranked.filter((t) => t.ranked).slice(0, DEFAULT_CONFIG.ui.rowsPerPage);
+    const gapped = rankTowns(townsWithGaps, DEFAULT_CONFIG);
+    const gappedHtml = renderToString(
+      <Results
+        towns={gapped}
+        config={DEFAULT_CONFIG}
+        exclusions={exclusions}
+        totalTowns={allTowns.length}
+        onUi={noop}
+        onOpenSettings={noop}
+      />,
+    );
+    const shown = gapped.filter((t) => t.ranked).slice(0, DEFAULT_CONFIG.ui.rowsPerPage);
     const missing = shown.filter((t) => !Number.isFinite(t.values.median_home_price ?? null));
     expect(missing.length).toBeGreaterThan(0);
-    expect((html.match(/class="flag"[^>]*>no price</g) ?? []).length).toBe(missing.length);
+    expect((gappedHtml.match(/class="flag"[^>]*>no price</g) ?? []).length).toBe(missing.length);
   });
 
   it('turns coverage amber only for a row whose gap it names', () => {
@@ -318,7 +337,7 @@ describeWithData('Results', () => {
     };
     const unweighted = renderToString(
       <Results
-        towns={rankTowns(allTowns, config)}
+        towns={rankTowns(townsWithGaps, config)}
         config={config}
         exclusions={exclusions}
         totalTowns={allTowns.length}
