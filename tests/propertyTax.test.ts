@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { acsEffectiveRate, fetchPropertyTaxRates } from '../scripts/propertyTax';
 
-type Row = { geoid: string; town: string; county: string | null; state: 'NJ' | 'NY' };
+type Row = { geoid: string; town: string; kind?: string | null; county: string | null; state: 'NJ' | 'NY' };
 const njn = (geoid: string, town: string, county: string): Row => ({ geoid, town, county, state: 'NJ' });
 
 describe('fetchPropertyTaxRates', () => {
@@ -69,6 +69,17 @@ describe('fetchPropertyTaxRates', () => {
     ]);
     expect(byGeoid.has('s1')).toBe(false);
     expect(byGeoid.has('s2')).toBe(false);
+  });
+
+  it('tells the pair apart by municipal type when Census supplies it', () => {
+    // The table writes SHREWSBURY BORO 1.809 and SHREWSBURY TWP 2.002; with the
+    // type kept from the Census NAME, each gets its own rate.
+    const { byGeoid } = fetchPropertyTaxRates([
+      { ...njn('b', 'Shrewsbury', 'Monmouth County'), kind: 'borough' },
+      { ...njn('t', 'Shrewsbury', 'Monmouth County'), kind: 'township' },
+    ]);
+    expect(byGeoid.get('b')).toBe(1.809);
+    expect(byGeoid.get('t')).toBe(2.002);
   });
 
   it('leaves New York towns null — the source is NJ only', () => {
