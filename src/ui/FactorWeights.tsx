@@ -175,6 +175,7 @@ export function FactorWeights({
           <button
             type="button"
             className="mode-chip"
+            aria-label={`Rename profile ${active}`}
             onClick={() => {
               const name = window.prompt(`Rename the "${active}" profile`, active);
               if (name) profileActions.onRename(name);
@@ -186,8 +187,16 @@ export function FactorWeights({
             <button
               type="button"
               className="mode-chip"
+              // Names the profile it removes; "Delete" alone says nothing out
+              // of context. Leads with the visible word (WCAG 2.5.3).
+              aria-label={`Delete profile ${active}`}
               onClick={() => {
-                if (window.confirm(`Delete the "${active}" profile?`)) profileActions.onDelete();
+                if (!window.confirm(`Delete the "${active}" profile?`)) return;
+                profileActions.onDelete();
+                // Deleting the last extra profile removes this button, which
+                // dropped keyboard focus to <body> (WCAG 2.4.3). The picker is
+                // what just changed, so focus lands there.
+                document.getElementById('weight-profile')?.focus();
               }}
             >
               Delete

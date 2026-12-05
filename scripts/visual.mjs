@@ -205,6 +205,27 @@ check(
 );
 await page.keyboard.press('ArrowLeft');
 
+// Deleting the last extra weight profile removes the Delete button itself,
+// which dropped keyboard focus to <body>. Playwright dismisses native dialogs
+// by default, so this one answers the prompt and the confirm.
+const answer = (d) => d.accept(d.type() === 'prompt' ? 'Rent' : undefined);
+page.on('dialog', answer);
+await page.getByRole('button', { name: 'New profile' }).click();
+const del = page.getByRole('button', { name: 'Delete profile Rent' });
+await del.focus();
+await page.keyboard.press('Enter');
+await page.waitForTimeout(200);
+page.off('dialog', answer);
+const afterDelete = await page.evaluate(() => ({
+  focus: document.activeElement?.id || document.activeElement?.tagName,
+  profiles: document.querySelectorAll('#weight-profile option').length,
+}));
+check(
+  afterDelete.focus === 'weight-profile' && afterDelete.profiles === 1,
+  'deleting a profile by keyboard leaves focus on the profile picker',
+  JSON.stringify(afterDelete),
+);
+
 // Hovering a results row previews its town on the map by opening the marker's
 // tooltip. Leaflet tooltips are opened imperatively here, so only a browser
 // shows them -- the suite renders no map at all.
