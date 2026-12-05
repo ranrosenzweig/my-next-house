@@ -286,6 +286,17 @@ for (const [tab, landmark] of [
   console.log(tab);
   await page.getByRole('tab', { name: tab }).click();
   check(await page.locator(landmark).first().isVisible(), `${tab} renders its content`);
+  // Each panel sits in the one <main>, and the masthead and tabs stay out of it.
+  const inMain = await page.evaluate(() => ({
+    mains: document.querySelectorAll('main').length,
+    panel: !!document.querySelector('main [role=tabpanel]:not([hidden])'),
+    outside: !document.querySelector('main header, main [role=tablist]'),
+  }));
+  check(
+    inMain.mains === 1 && inMain.panel && inMain.outside,
+    `${tab} panel is inside the main landmark`,
+    JSON.stringify(inMain),
+  );
 }
 
 // The arrangement must survive leaving the tab and coming back.
