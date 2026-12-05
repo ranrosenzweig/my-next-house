@@ -53,10 +53,7 @@ describeWithData('Results', () => {
       config={DEFAULT_CONFIG}
       exclusions={exclusions}
       totalTowns={allTowns.length}
-      onWeight={noop}
-      onMin={noop}
       onUi={noop}
-      onCommuteModes={noop}
       onOpenSettings={noop}
     />,
   );
@@ -101,10 +98,7 @@ describeWithData('Results', () => {
         config={DEFAULT_CONFIG}
         exclusions={exclusions}
         totalTowns={allTowns.length}
-        onWeight={noop}
-        onMin={noop}
         onUi={noop}
-        onCommuteModes={noop}
         onOpenSettings={noop}
       />,
     );
@@ -120,10 +114,7 @@ describeWithData('Results', () => {
         config={DEFAULT_CONFIG}
         exclusions={exclusions}
         totalTowns={allTowns.length}
-        onWeight={noop}
-        onMin={noop}
         onUi={noop}
-        onCommuteModes={noop}
         onOpenSettings={noop}
       />,
     );
@@ -160,10 +151,7 @@ describeWithData('Results', () => {
         config={withUnranked}
         exclusions={exclusions}
         totalTowns={allTowns.length}
-        onWeight={noop}
-        onMin={noop}
         onUi={noop}
-        onCommuteModes={noop}
         onOpenSettings={noop}
       />,
     );
@@ -238,10 +226,7 @@ describeWithData('Results', () => {
         config={withMin}
         exclusions={explainExclusions(allTowns, withMin)}
         totalTowns={allTowns.length}
-        onWeight={noop}
-        onMin={noop}
         onUi={noop}
-        onCommuteModes={noop}
         onOpenSettings={noop}
       />,
     );
@@ -279,10 +264,7 @@ describeWithData('Results', () => {
         config={strict}
         exclusions={exclusions}
         totalTowns={allTowns.length}
-        onWeight={noop}
-        onMin={noop}
         onUi={noop}
-        onCommuteModes={noop}
         onOpenSettings={noop}
       />,
     );
@@ -320,10 +302,7 @@ describeWithData('Results', () => {
         config={config}
         exclusions={exclusions}
         totalTowns={allTowns.length}
-        onWeight={noop}
-        onMin={noop}
         onUi={noop}
-        onCommuteModes={noop}
         onOpenSettings={noop}
       />,
     );
@@ -704,10 +683,7 @@ describeWithData('accessible names and descriptions', () => {
       config={DEFAULT_CONFIG}
       exclusions={exclusions}
       totalTowns={allTowns.length}
-      onWeight={noop}
-      onMin={noop}
       onUi={noop}
-      onCommuteModes={noop}
       onOpenSettings={noop}
     />,
   );
@@ -805,10 +781,7 @@ describeWithData('hostile share link, rendered', () => {
             config={config}
             exclusions={explainExclusions(allTowns, config)}
             totalTowns={allTowns.length}
-            onWeight={noop}
-            onMin={noop}
             onUi={noop}
-            onCommuteModes={noop}
             onOpenSettings={noop}
           />,
         ),
