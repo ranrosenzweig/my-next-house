@@ -596,6 +596,10 @@ function Pager({
   const atStart = page <= 1;
   const atEnd = page >= totalPages;
 
+  // aria-disabled, not disabled: paging to the last page by keyboard disabled
+  // the focused Next button, and a disabled element drops focus to <body>
+  // (WCAG 2.4.3). An aria-disabled one keeps focus and is still announced
+  // as unavailable.
   return (
     <nav className="pager" aria-label="Results pages">
       <span className="pager-range">
@@ -604,19 +608,19 @@ function Pager({
       <span className="spacer" />
       {totalPages > 1 && (
         <>
-          <button onClick={() => onPage(1)} disabled={atStart} aria-label="First page">
+          <button onClick={() => !atStart && onPage(1)} aria-disabled={atStart} aria-label="First page">
             «
           </button>
-          <button onClick={() => onPage(page - 1)} disabled={atStart} aria-label="Previous page">
+          <button onClick={() => !atStart && onPage(page - 1)} aria-disabled={atStart} aria-label="Previous page">
             ‹
           </button>
           <span className="pager-count">
             {`Page ${page.toLocaleString()} of ${totalPages.toLocaleString()}`}
           </span>
-          <button onClick={() => onPage(page + 1)} disabled={atEnd} aria-label="Next page">
+          <button onClick={() => !atEnd && onPage(page + 1)} aria-disabled={atEnd} aria-label="Next page">
             ›
           </button>
-          <button onClick={() => onPage(totalPages)} disabled={atEnd} aria-label="Last page">
+          <button onClick={() => !atEnd && onPage(totalPages)} aria-disabled={atEnd} aria-label="Last page">
             »
           </button>
         </>

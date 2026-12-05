@@ -226,6 +226,22 @@ check(
   JSON.stringify(afterDelete),
 );
 
+// Paging to the end by keyboard disables the focused button; a real `disabled`
+// dropped focus to <body>.
+await page.getByRole('button', { name: 'Last page' }).focus();
+await page.keyboard.press('Enter');
+await page.waitForTimeout(100);
+const atEnd = await page.evaluate(() => ({
+  focus: document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName,
+  disabled: document.activeElement?.getAttribute('aria-disabled'),
+}));
+check(
+  atEnd.focus === 'Last page' && atEnd.disabled === 'true',
+  'paging to the end by keyboard keeps focus on the pager',
+  JSON.stringify(atEnd),
+);
+await page.getByRole('button', { name: 'First page' }).click();
+
 // Hovering a results row previews its town on the map by opening the marker's
 // tooltip. Leaflet tooltips are opened imperatively here, so only a browser
 // shows them -- the suite renders no map at all.
