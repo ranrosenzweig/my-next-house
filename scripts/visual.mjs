@@ -381,6 +381,36 @@ if ((await lastNote.count()) > 0) {
 await page.fill(".controls input[type='search']", '');
 await page.waitForTimeout(300);
 
+// Escape dismisses hover and focus content without moving pointer or focus
+// (WCAG 1.4.13). Neither the note nor Leaflet's tooltips had any way to close.
+console.log('Escape dismisses');
+const noteShown = (loc) =>
+  loc.evaluate((el) => getComputedStyle(el.querySelector('.note-pop')).display !== 'none');
+const escNote = page.locator('.has-note').first();
+if ((await escNote.count()) > 0) {
+  await escNote.hover();
+  await page.waitForTimeout(150);
+  const before = await noteShown(escNote);
+  await page.keyboard.press('Escape');
+  const after = await noteShown(escNote);
+  check(before && !after, 'Escape closes a hovered research note', `${before} -> ${after}`);
+  await page.mouse.move(0, 0);
+  await escNote.focus();
+  await page.keyboard.press('Escape');
+  const focused = await escNote.evaluate((el) => el === document.activeElement);
+  check(focused && !(await noteShown(escNote)), 'Escape closes a focused note and keeps focus');
+  await escNote.blur();
+}
+const tipPin = page.locator('.leaflet-interactive').first();
+await tipPin.focus();
+await page.waitForTimeout(400);
+const tipsOpen = await page.$$eval('.leaflet-tooltip', (t) => t.length);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(400);
+const tipsAfter = await page.$$eval('.leaflet-tooltip', (t) => t.length);
+check(tipsOpen === 1 && tipsAfter === 0, 'Escape closes a focused pin tooltip', `${tipsOpen} -> ${tipsAfter}`);
+await tipPin.blur();
+
 // Share link: the copy button must put the current URL on the clipboard, and
 // that URL must carry the tuned search so a fresh session restores it.
 console.log('Share link');
@@ -388,8 +418,11 @@ await page.getByRole('tab', { name: 'Results' }).click();
 const slider = page.locator('.factor-row input[type=range]').first();
 await slider.focus();
 for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
-await page.waitForTimeout(150);
-const urlHasShare = new URL(page.url()).searchParams.has('s');
+// Waits on the condition: the URL write is debounced 100ms, and a fixed 150ms
+// sleep raced it.
+const urlHasShare = await page
+  .waitForFunction(() => new URL(location.href).searchParams.has('s'), null, { timeout: 2000 })
+  .then(() => true, () => false);
 check(urlHasShare, 'editing the search writes a share param to the URL');
 await page.locator('.share-link').click();
 await page.waitForTimeout(120);

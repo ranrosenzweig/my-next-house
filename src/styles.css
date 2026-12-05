@@ -324,6 +324,8 @@ td .state-tag { color: var(--text-muted); font-weight: 400; font-size: 12px; mar
 /* Focus as well as hover: on a hover-only rule the curated research was
    unreachable by keyboard and by touch, which is where it was most wanted. */
 .has-note:hover .note-pop, .has-note:focus-visible .note-pop { display: block; }
+/* Escape dismisses it in place (WCAG 1.4.13); see Results.tsx. */
+.has-note[data-dismissed] .note-pop { display: none; }
 /* `.table-wrap` above reserves the room this needs on the last row, where the
    table's own scroll container would otherwise clip it away. */
 

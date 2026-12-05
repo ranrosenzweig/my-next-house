@@ -176,6 +176,20 @@ export function Results({
     return () => clearTimeout(timer);
   }, [selectedGeoid]);
 
+  // Escape closes an open research note without moving focus or the pointer
+  // (WCAG 1.4.13). Listened for on the document because a note opened by
+  // hovering has no focus to receive the key. Hovering or focusing it again
+  // brings it back.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      for (const el of document.querySelectorAll<HTMLElement>('.has-note:hover, .has-note:focus-visible'))
+        el.dataset.dismissed = '';
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
   return (
     <>
       <FactorWeights
@@ -368,6 +382,8 @@ export function Results({
                               className="has-note"
                               aria-label={`Note on ${t.town}`}
                               aria-describedby={`note-${t.geoid}`}
+                              onMouseEnter={reopenNote}
+                              onFocus={reopenNote}
                             >
                               <span aria-hidden="true">ⓘ</span>
                               <span className="note-pop" role="tooltip" id={`note-${t.geoid}`}>
@@ -423,6 +439,11 @@ export function Results({
     </>
   );
 }
+
+/** Undoes an Escape dismissal once the note is pointed at or focused afresh. */
+const reopenNote = (e: { currentTarget: HTMLElement }) => {
+  delete e.currentTarget.dataset.dismissed;
+};
 
 /**
  * Keeps a focused header clear of the sticky rank and town columns.
