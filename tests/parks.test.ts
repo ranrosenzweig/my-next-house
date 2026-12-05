@@ -44,3 +44,18 @@ describe('parkHectares', () => {
     expect(parkHectares(lat, lon, indexParks([outer, outer]))).toBe(parkHectares(lat, lon, indexParks([outer])));
   });
 });
+
+describe('parkHectares across the Hudson', () => {
+  // Fort Lee, on the Palisades; Manhattan's Fort Tryon/Inwood parks lie ~2 km
+  // east across the water, inside the 3 km radius by straight line.
+  const lat = 40.85, lon = -73.975;
+  const manhattanPark: Park = { s: 40.84, w: -73.94, n: 40.87, e: -73.92, lines: [square(40.84, -73.94, 40.87, -73.92)] };
+
+  it('does not credit a town with parkland it cannot cross the river to reach', () => {
+    expect(parkHectares(lat, lon, indexParks([manhattanPark]))).toBe(0);
+  });
+
+  it('still counts the same park for a town on its own bank', () => {
+    expect(parkHectares(40.85, -73.93, indexParks([manhattanPark]))).toBeGreaterThan(100);
+  });
+});

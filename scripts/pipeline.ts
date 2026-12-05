@@ -9,7 +9,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { Measure, Town } from '../src/core/types';
 import { fetchAmenityCounts } from './amenities';
@@ -29,7 +29,7 @@ const ACS_YEAR = 2023;
 const DETAIL = `https://api.census.gov/data/${ACS_YEAR}/acs/acs5`;
 
 const STATES = { NJ: '34', NY: '36' } as const;
-type StateCode = keyof typeof STATES;
+export type StateCode = keyof typeof STATES;
 
 /** Census jargon for "no estimate". Must never be read as a real number. */
 const NULL_SENTINEL = -666666666;
@@ -79,14 +79,14 @@ async function fetchCensus(base: string, get: string, state: StateCode, cacheNam
   return rows;
 }
 
-function toNumber(raw: string | undefined): Measure {
+export function toNumber(raw: string | undefined): Measure {
   if (raw === undefined || raw === '') return null;
   const n = Number(raw);
   return Number.isFinite(n) && n > NULL_SENTINEL ? n : null;
 }
 
 /** Strip the trailing municipal type so "Tenafly borough, ..." matches "Tenafly". */
-function cleanName(name: string): string {
+export function cleanName(name: string): string {
   return (name.split(',')[0] ?? '').replace(/\s+(city|town|township|borough|village|CDP)$/i, '').trim();
 }
 
@@ -95,12 +95,12 @@ function cleanName(name: string): string {
  * township, Essex County, New Jersey" -- but not for NY places, which can
  * straddle county lines. Returns null when it is not there to be had.
  */
-function countyFromName(name: string): string | null {
+export function countyFromName(name: string): string | null {
   const parts = name.split(',').map((p) => p.trim());
   return parts.length >= 3 && parts[1]!.endsWith('County') ? parts[1]! : null;
 }
 
-interface CensusRow {
+export interface CensusRow {
   geoid: string;
   town: string;
   /** Present for NJ only; used to disambiguate duplicate town names. */
@@ -199,7 +199,7 @@ const ZHVI_URL =
   'https://files.zillowstatic.com/research/public_csvs/zhvi/' +
   'City_zhvi_uc_sfrcondo_tier_0.33_0.67_sm_sa_month.csv';
 
-interface ZhviIndex {
+export interface ZhviIndex {
   /** `name|state|county` -- exact, used wherever the county is known. */
   byCounty: Map<string, number>;
   /** `name|state` -- safe only when the name is unique on both sides. */
@@ -260,7 +260,7 @@ async function fetchZhvi(): Promise<ZhviIndex> {
  * only trusted when the name is unique on our side. Ambiguous names with no
  * county to disambiguate return null rather than an arbitrary town's price.
  */
-function lookupZhvi(
+export function lookupZhvi(
   town: CensusRow & { state: StateCode },
   zhvi: ZhviIndex,
   ambiguousNames: Set<string>,
@@ -322,10 +322,10 @@ const CURATED_NUMERIC = [
  * Resolve one curated row to exactly one Census town.
  *
  * The curated file is keyed by name, but names are not unique -- NJ has six
- * townships called "Washington". An ambiguous name is reported and the most
- * populous candidate wins; add a `geoid` column to the CSV to pin it exactly.
+ * townships called "Washington". An ambiguous name is reported and left
+ * unresolved rather than guessed at; add a `geoid` column to the CSV to pin it.
  */
-function resolveSeed(
+export function resolveSeed(
   seed: Record<string, string>,
   census: (CensusRow & { state: StateCode })[],
   warnings: string[],
@@ -344,12 +344,11 @@ function resolveSeed(
     return null;
   }
   if (hits.length > 1) {
-    const best = hits.reduce((a, b) => ((b.population ?? 0) > (a.population ?? 0) ? b : a));
     warnings.push(
-      `"${seed.town}, ${seed.state}" is ambiguous (${hits.length} towns share the name) — ` +
-        `using GEOID ${best.geoid}, pop ${best.population?.toLocaleString()}. Add a geoid column to pin it.`,
+      `"${seed.town}, ${seed.state}" is ambiguous (${hits.length} towns share the name: ` +
+        `${hits.map((h) => h.geoid).join(', ')}) — left unresolved. Add a geoid column to pin it.`,
     );
-    return best.geoid;
+    return null;
   }
   return hits[0]!.geoid;
 }
@@ -489,7 +488,10 @@ const pct = (towns: Town[], key: string) =>
   // match (effective_tax_rate) leaves no key at all on the towns it misses.
   pctOf(towns.filter((t) => t.values[key] != null).length, towns.length);
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// Run only as a script, so tests can import the pure helpers above.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

@@ -146,7 +146,7 @@ const HUDSON: readonly [number, number][] = [
   [40.90, -73.92], [41.00, -73.92], [41.10, -73.93], [41.20, -73.95],
 ];
 
-function westOfHudson(lat: number, lon: number): boolean {
+export function westOfHudson(lat: number, lon: number): boolean {
   if (lat <= HUDSON[0]![0]) return lon < HUDSON[0]![1];
   const last = HUDSON[HUDSON.length - 1]!;
   if (lat >= last[0]) return lon < last[1];
