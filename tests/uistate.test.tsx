@@ -164,6 +164,34 @@ describe('storage that throws instead of storing', () => {
   });
 });
 
+describe('first visit on a narrow screen', () => {
+  // Stacked below 640px, the open weights panel pushed the ranking three
+  // screens down. A first visit there starts it closed; a stored choice wins.
+  const narrow = (fn: () => void) => {
+    const real = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 640px)' })) as typeof window.matchMedia;
+    try {
+      fn();
+    } finally {
+      window.matchMedia = real;
+    }
+  };
+  beforeEach(() => localStorage.clear());
+
+  it('starts with the weights panel closed', () => {
+    narrow(() => expect(initialConfig().ui.weightsOpen).toBe(false));
+  });
+
+  it('keeps a stored open panel open', () => {
+    roundTrip({ weightsOpen: true });
+    narrow(() => expect(initialConfig().ui.weightsOpen).toBe(true));
+  });
+
+  it('leaves it open on a wide screen', () => {
+    expect(initialConfig().ui.weightsOpen).toBe(true);
+  });
+});
+
 describe('weight profiles', () => {
   const withSchools = (c: AppConfig, weight: number): AppConfig => ({
     ...c,
