@@ -138,6 +138,16 @@ export function addProfile(c: AppConfig, rawName: string): AppConfig {
   };
 }
 
+/** Rename the active profile in place, keeping its position in the list. */
+export function renameProfile(c: AppConfig, rawName: string): AppConfig {
+  const name = rawName.trim();
+  if (!name || name in c.profiles.saved) return c;
+  const saved = Object.fromEntries(
+    Object.entries(c.profiles.saved).map(([k, w]) => [k === c.profiles.active ? name : k, w]),
+  );
+  return { ...c, profiles: { active: name, saved } };
+}
+
 /** Delete the active profile and load the first remaining one; the last cannot go. */
 export function deleteProfile(c: AppConfig): AppConfig {
   const { [c.profiles.active]: _gone, ...rest } = c.profiles.saved;
@@ -305,6 +315,7 @@ export function useConfig() {
     () => ({
       onSwitch: (name: string) => setConfig((c) => switchProfile(c, name)),
       onAdd: (name: string) => setConfig((c) => addProfile(c, name)),
+      onRename: (name: string) => setConfig((c) => renameProfile(c, name)),
       onDelete: () => setConfig(deleteProfile),
     }),
     [],

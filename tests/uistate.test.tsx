@@ -15,6 +15,7 @@ import {
   deleteProfile,
   hydrate,
   initialConfig,
+  renameProfile,
   resetsPage,
   switchProfile,
   writeStored,
@@ -43,7 +44,7 @@ describe('the weights panel remembers whether it is collapsed', () => {
         onMin={noop}
         onUi={noop}
         onCommuteModes={noop}
-        profileActions={{ onSwitch: noop, onAdd: noop, onDelete: noop }}
+        profileActions={{ onSwitch: noop, onAdd: noop, onRename: noop, onDelete: noop }}
       />,
     );
 
@@ -184,6 +185,17 @@ describe('weight profiles', () => {
     expect(addProfile(DEFAULT_CONFIG, '  ')).toBe(DEFAULT_CONFIG);
     expect(addProfile(DEFAULT_CONFIG, 'Default')).toBe(DEFAULT_CONFIG);
     expect(deleteProfile(DEFAULT_CONFIG)).toBe(DEFAULT_CONFIG);
+  });
+
+  it('renames the active profile in place, keeping its weights and order', () => {
+    let c = addProfile(DEFAULT_CONFIG, 'Buy');
+    c = switchProfile(withSchools(c, 4), 'Default');
+    c = renameProfile(c, ' Rent ');
+    expect(c.profiles.active).toBe('Rent');
+    expect(Object.keys(c.profiles.saved)).toEqual(['Rent', 'Buy']);
+    expect(renameProfile(c, 'Buy')).toBe(c); // a duplicate name is refused
+    expect(renameProfile(c, '  ')).toBe(c);
+    expect(schools(switchProfile(c, 'Buy'))).toBe(4);
   });
 
   it('deleting the active profile loads the next one', () => {

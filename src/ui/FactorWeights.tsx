@@ -31,6 +31,7 @@ interface Props {
   profileActions: {
     onSwitch: (name: string) => void;
     onAdd: (name: string) => void;
+    onRename: (name: string) => void;
     onDelete: () => void;
   };
 }
@@ -170,6 +171,16 @@ export function FactorWeights({
             }}
           >
             New profile
+          </button>
+          <button
+            type="button"
+            className="mode-chip"
+            onClick={() => {
+              const name = window.prompt(`Rename the "${active}" profile`, active);
+              if (name) profileActions.onRename(name);
+            }}
+          >
+            Rename
           </button>
           {profileNames.length > 1 && (
             <button
