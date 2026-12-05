@@ -222,12 +222,17 @@ export function TownMap({ towns, limit, onSelect, hoverRef }: Props) {
         // 5, not 7: at the top-50 view the denser pockets (lower Westchester,
         // central Nassau) still touched -- 20 overlapping pairs at 7, 9 at 5,
         // measured. Radius is constant, so magnitude is not encoded twice; the
-        // white ring keeps neighbours separable at this size.
+        // ring keeps neighbours separable at this size.
         radius: 5,
         fillColor: ramp[bucket(score, lo, hi)],
         fillOpacity: 0.9,
-        // The ring takes the page colour, so it separates pins without glaring.
-        color: dark ? '#0d0d0d' : '#fcfcfb',
+        // The ring is what finds a pin on the map (WCAG 1.4.11, 3:1), and the
+        // fill cannot be: the ramp spans the plotted range, so the palest step
+        // holds the most pins -- 21 of the top 50 -- at 1.55:1 on light land and
+        // 1.40:1 on dark. A page-coloured ring was ~1:1 on both. These are the
+        // --text-secondary pair: 6.9:1 / 5.1:1 on light land / water, 5.2:1 /
+        // 8.8:1 on dark, measured against Esri's gray canvas tiles.
+        color: dark ? '#c3c2b7' : '#52514e',
         weight: 1.5,
       })
         .bindTooltip(tooltipFor(town, score), { direction: 'top', offset: [0, -6] })

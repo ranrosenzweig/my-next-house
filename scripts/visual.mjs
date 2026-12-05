@@ -563,6 +563,41 @@ for (const tab of ['Results', 'Settings']) {
 }
 await touch.close();
 
+// Pin outlines against the basemap, in both themes (WCAG 1.4.11). The fill
+// cannot carry this: the colour ramp spans the plotted range, so its palest
+// step holds the most pins, at 1.4-1.6:1 on land. Tiles are cross-origin and
+// cannot be read back, so land and water are the colours sampled from Esri's
+// gray canvas screenshots; re-sample them if the basemap changes.
+console.log('Map pins');
+const BASEMAP = { light: ['#efefef', '#d0cfd4'], dark: ['#474749', '#232227'] };
+const lum = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (a, b) => {
+  const [x, y] = [lum(a), lum(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+for (const scheme of ['light', 'dark']) {
+  const ctx = await browser.newContext({ colorScheme: scheme, viewport: { width: 1280, height: 900 } });
+  const p = await ctx.newPage();
+  await p.goto(url, { waitUntil: 'networkidle' });
+  await p.waitForSelector('path.leaflet-interactive');
+  const strokes = await p.$$eval('path.leaflet-interactive', (ps) => [
+    ...new Set(ps.map((x) => x.getAttribute('stroke'))),
+  ]);
+  const worst = Math.min(...strokes.flatMap((st) => BASEMAP[scheme].map((bg) => ratio(st, bg))));
+  check(
+    strokes.length > 0 && worst >= 3,
+    `${scheme}: every pin outline clears 3:1 on the basemap`,
+    `${strokes.join(',')} worst ${worst.toFixed(2)}:1`,
+  );
+  await ctx.close();
+}
+
 console.log('Console');
 check(consoleErrors.length === 0, 'no console or page errors', consoleErrors.join(' | '));
 
