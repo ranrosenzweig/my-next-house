@@ -10,7 +10,15 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../src/core/defaultConfig';
 import type { AppConfig } from '../src/core/types';
 import { FactorWeights } from '../src/ui/FactorWeights';
-import { hydrate, initialConfig, resetsPage, writeStored } from '../src/ui/useConfig';
+import {
+  addProfile,
+  deleteProfile,
+  hydrate,
+  initialConfig,
+  resetsPage,
+  switchProfile,
+  writeStored,
+} from '../src/ui/useConfig';
 
 const STORAGE_KEY = 'my-next-house/config/v1';
 const noop = () => {};
@@ -35,6 +43,7 @@ describe('the weights panel remembers whether it is collapsed', () => {
         onMin={noop}
         onUi={noop}
         onCommuteModes={noop}
+        profileActions={{ onSwitch: noop, onAdd: noop, onDelete: noop }}
       />,
     );
 
@@ -151,6 +160,44 @@ describe('storage that throws instead of storing', () => {
       // must not surface, or the app unmounts on the first slider drag.
       expect(() => writeStored(DEFAULT_CONFIG)).not.toThrow();
     });
+  });
+});
+
+describe('weight profiles', () => {
+  const withSchools = (c: AppConfig, weight: number): AppConfig => ({
+    ...c,
+    factors: { ...c.factors, school_quality: { ...c.factors.school_quality!, weight } },
+  });
+  const schools = (c: AppConfig) => c.factors.school_quality!.weight;
+
+  it('keeps each profile its own weights across switches', () => {
+    let c = addProfile(DEFAULT_CONFIG, '  Rent ');
+    expect(c.profiles.active).toBe('Rent');
+    c = withSchools(c, 0); // renting: schools matter less
+    c = switchProfile(c, 'Default');
+    expect(schools(c)).toBe(DEFAULT_CONFIG.factors.school_quality!.weight);
+    c = switchProfile(c, 'Rent');
+    expect(schools(c)).toBe(0);
+  });
+
+  it('refuses a blank or duplicate name, and deleting the last profile', () => {
+    expect(addProfile(DEFAULT_CONFIG, '  ')).toBe(DEFAULT_CONFIG);
+    expect(addProfile(DEFAULT_CONFIG, 'Default')).toBe(DEFAULT_CONFIG);
+    expect(deleteProfile(DEFAULT_CONFIG)).toBe(DEFAULT_CONFIG);
+  });
+
+  it('deleting the active profile loads the next one', () => {
+    let c = withSchools(addProfile(DEFAULT_CONFIG, 'Buy'), 5);
+    c = deleteProfile(c);
+    expect(c.profiles.active).toBe('Default');
+    expect(Object.keys(c.profiles.saved)).toEqual(['Default']);
+  });
+
+  it('survives storage, dropping malformed weights', () => {
+    const c = addProfile(DEFAULT_CONFIG, 'Rent');
+    expect(hydrate(JSON.stringify(c)).profiles).toEqual(c.profiles);
+    const bad = JSON.stringify({ profiles: { active: 7, saved: { X: { school_quality: 'a' }, Y: [] } } });
+    expect(hydrate(bad).profiles).toEqual({ active: 'Default', saved: { X: {}, Default: {} } });
   });
 });
 

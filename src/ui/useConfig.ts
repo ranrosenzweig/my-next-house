@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { DEFAULT_CONFIG } from '../core/defaultConfig';
 import { decodeConfig, encodeConfig } from '../core/shareUrl';
-import type { AppConfig, CommuteMode, StoredConfig } from '../core/types';
+import type { AppConfig, CommuteMode, Factors, Profiles, StoredConfig } from '../core/types';
 import { COMMUTE_MODES } from '../core/types';
 
 export const STORAGE_KEY = 'my-next-house/config/v1';
@@ -80,8 +80,70 @@ export function hydratePartial(saved: StoredConfig): AppConfig {
       Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
     search.excludedGeoids = strings(search.excludedGeoids);
     search.excludedCounties = strings(search.excludedCounties);
-    return { search, factors, ui };
+    return { search, factors, ui, profiles: hydrateProfiles(saved.profiles) };
   }
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Stored profiles, keeping only finite weights; the active one always exists. */
+function hydrateProfiles(p: unknown): Profiles {
+  if (!isObject(p) || !isObject(p.saved)) return DEFAULT_CONFIG.profiles;
+  const saved: Profiles['saved'] = {};
+  for (const [name, weights] of Object.entries(p.saved)) {
+    if (!isObject(weights)) continue;
+    saved[name] = {};
+    for (const [key, w] of Object.entries(weights)) {
+      if (typeof w === 'number' && Number.isFinite(w)) saved[name][key] = w;
+    }
+  }
+  const active = typeof p.active === 'string' && p.active.trim() ? p.active : 'Default';
+  saved[active] ??= {};
+  return { active, saved };
+}
+
+const weightsOf = (factors: Factors): Record<string, number> =>
+  Object.fromEntries(Object.entries(factors).map(([k, spec]) => [k, spec.weight]));
+
+/** A factor the profile predates takes its default weight, not zero. */
+function applyWeights(factors: Factors, weights: Record<string, number>): Factors {
+  const out: Factors = {};
+  for (const [key, spec] of Object.entries(factors)) {
+    out[key] = { ...spec, weight: weights[key] ?? DEFAULT_CONFIG.factors[key]?.weight ?? spec.weight };
+  }
+  return out;
+}
+
+/** Save the live weights under the active profile, then load `name`'s. */
+export function switchProfile(c: AppConfig, name: string): AppConfig {
+  const { active, saved } = c.profiles;
+  const target = saved[name];
+  if (name === active || !target) return c;
+  return {
+    ...c,
+    factors: applyWeights(c.factors, target),
+    profiles: { active: name, saved: { ...saved, [active]: weightsOf(c.factors) } },
+  };
+}
+
+/** A new profile starts as a copy of the current weights. */
+export function addProfile(c: AppConfig, rawName: string): AppConfig {
+  const name = rawName.trim();
+  if (!name || name in c.profiles.saved) return c;
+  const current = weightsOf(c.factors);
+  return {
+    ...c,
+    profiles: { active: name, saved: { ...c.profiles.saved, [c.profiles.active]: current, [name]: current } },
+  };
+}
+
+/** Delete the active profile and load the first remaining one; the last cannot go. */
+export function deleteProfile(c: AppConfig): AppConfig {
+  const { [c.profiles.active]: _gone, ...rest } = c.profiles.saved;
+  const next = Object.keys(rest)[0];
+  if (next === undefined) return c;
+  return { ...c, factors: applyWeights(c.factors, rest[next]!), profiles: { active: next, saved: rest } };
 }
 
 /** The ui fields that change which rows the table lists, and in what order. */
@@ -157,7 +219,9 @@ export function initialConfig(): AppConfig {
   if (typeof window === 'undefined') return DEFAULT_CONFIG;
   try {
     const shared = decodeConfig(new URLSearchParams(window.location.search).get(SHARE_PARAM));
-    if (shared) return hydratePartial(shared);
+    // Profiles are local and never in a link, so keep the stored ones rather
+    // than let opening someone's link wipe them on the next save.
+    if (shared) return { ...hydratePartial(shared), profiles: hydrate(readStored()).profiles };
   } catch {
     /* fall through to stored config */
   }
@@ -233,7 +297,20 @@ export function useConfig() {
     setConfig((c) => ({ ...c, search: { ...c.search, commuteModes } }));
   }, []);
 
-  const reset = useCallback(() => setConfig(DEFAULT_CONFIG), []);
+  // Restores default weights and limits but keeps the named profiles: a reset
+  // is not a reason to lose "Rent" and "Buy".
+  const reset = useCallback(() => setConfig((c) => ({ ...DEFAULT_CONFIG, profiles: c.profiles })), []);
 
-  return { config, setWeight, setMin, setTarget, setSearch, setUi, setCommuteModes, reset };
+  const profileActions = useMemo(
+    () => ({
+      onSwitch: (name: string) => setConfig((c) => switchProfile(c, name)),
+      onAdd: (name: string) => setConfig((c) => addProfile(c, name)),
+      onDelete: () => setConfig(deleteProfile),
+    }),
+    [],
+  );
+
+  return {
+    config, setWeight, setMin, setTarget, setSearch, setUi, setCommuteModes, reset, profileActions,
+  };
 }

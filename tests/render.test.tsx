@@ -332,6 +332,7 @@ describeWithData('FactorWeights', () => {
       onMin={noop}
       onUi={noop}
       onCommuteModes={noop}
+      profileActions={{ onSwitch: noop, onAdd: noop, onDelete: noop }}
     />,
   );
 
@@ -403,6 +404,7 @@ describeWithData('FactorWeights', () => {
         onMin={noop}
         onUi={noop}
         onCommuteModes={noop}
+        profileActions={{ onSwitch: noop, onAdd: noop, onDelete: noop }}
       />,
     );
     expect(out).toContain('1 cutoff excluding towns');
@@ -507,6 +509,7 @@ describeWithData('FactorWeights', () => {
         onMin={noop}
         onUi={noop}
         onCommuteModes={noop}
+        profileActions={{ onSwitch: noop, onAdd: noop, onDelete: noop }}
       />,
     );
     expect(off).not.toContain('factor-measured thin');
@@ -730,6 +733,7 @@ describeWithData('accessible names and descriptions', () => {
         onMin={noop}
         onUi={noop}
         onCommuteModes={noop}
+        profileActions={{ onSwitch: noop, onAdd: noop, onDelete: noop }}
       />,
     );
     expect(weights).toMatch(/aria-label="Exclude below, [^"]+"/);
