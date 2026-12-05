@@ -1,0 +1,131 @@
+/**
+ * The Census join in `scripts/pipeline.ts`: which number a town gets, and which
+ * town a number goes to. Every failure here is silent -- the pipeline still
+ * writes a towns.json, just with a sentinel scored as a value or one
+ * Washington township's price on another.
+ */
+import { describe, expect, it } from 'vitest';
+
+import { parseCsv, splitRow } from '../scripts/csv';
+import {
+  type CensusRow,
+  cleanName,
+  countyFromName,
+  lookupZhvi,
+  resolveSeed,
+  type StateCode,
+  toNumber,
+  type ZhviIndex,
+} from '../scripts/pipeline';
+
+type Row = CensusRow & { state: StateCode };
+const row = (geoid: string, town: string, county: string | null, population: number, state: StateCode = 'NJ'): Row =>
+  ({ geoid, town, county, population, household_income: null, acs_tax_rate: null, state });
+
+describe('toNumber: ACS null handling', () => {
+  it('reads the Census "no estimate" sentinels as null, never as a number', () => {
+    // ACS annotates missing estimates with large negative codes; the
+    // -666666666 family must not reach a percentile rank as a real income.
+    for (const raw of ['-666666666', '-666666666.0', '-999999999', '-888888888']) {
+      expect(toNumber(raw)).toBeNull();
+    }
+  });
+
+  it('reads empty and absent cells as null, not zero', () => {
+    expect(toNumber('')).toBeNull();
+    expect(toNumber(undefined)).toBeNull();
+    expect(toNumber('N/A')).toBeNull();
+  });
+
+  it('keeps a real value, including a real zero', () => {
+    expect(toNumber('104250')).toBe(104250);
+    expect(toNumber('0')).toBe(0);
+  });
+});
+
+describe('Census NAME parsing', () => {
+  it('strips the municipal type so names match the curated and Zillow keys', () => {
+    expect(cleanName('Tenafly borough, Bergen County, New Jersey')).toBe('Tenafly');
+    expect(cleanName('Livingston township, Essex County, New Jersey')).toBe('Livingston');
+    expect(cleanName('Tarrytown village, New York')).toBe('Tarrytown');
+  });
+
+  it('takes the county from an NJ subdivision NAME', () => {
+    expect(countyFromName('Livingston township, Essex County, New Jersey')).toBe('Essex County');
+  });
+
+  it('leaves an NY place county null rather than reading the state as one', () => {
+    expect(countyFromName('Tarrytown village, New York')).toBeNull();
+  });
+});
+
+describe('lookupZhvi: a home price never goes to the wrong same-named town', () => {
+  const zhvi: ZhviIndex = {
+    byCounty: new Map([['Washington|NJ|Morris County', 700_000]]),
+    byName: new Map([['Washington|NJ', 400_000], ['Livingston|NJ', 900_000]]),
+    asOf: '2026-10-31',
+  };
+  const ambiguous = new Set(['Washington|NJ']);
+
+  it('matches exactly on name, state and county where the county is known', () => {
+    expect(lookupZhvi(row('1', 'Washington', 'Morris County', 1), zhvi, ambiguous)).toBe(700_000);
+  });
+
+  it('leaves an ambiguous name null when the county does not settle it', () => {
+    // The byName entry is one of six Washingtons -- whichever Zillow listed last.
+    expect(lookupZhvi(row('2', 'Washington', 'Warren County', 1), zhvi, ambiguous)).toBeNull();
+    expect(lookupZhvi(row('3', 'Washington', null, 1), zhvi, ambiguous)).toBeNull();
+  });
+
+  it('falls back to the bare name only when the name is unique', () => {
+    expect(lookupZhvi(row('4', 'Livingston', 'Essex County', 1), zhvi, ambiguous)).toBe(900_000);
+  });
+});
+
+describe('resolveSeed: a curated row lands on exactly one GEOID', () => {
+  const census = [
+    row('3402776730', 'Washington', 'Bergen County', 9_000),
+    row('3404177240', 'Washington', 'Warren County', 6_000),
+    row('3401341310', 'Livingston', 'Essex County', 31_000),
+    row('3600000001', 'Livingston', null, 3_000, 'NY'),
+  ];
+
+  it('pins by GEOID when the seed carries one, ignoring the name', () => {
+    const warnings: string[] = [];
+    expect(resolveSeed({ town: 'Washington', state: 'NJ', geoid: '3404177240' }, census, warnings)).toBe('3404177240');
+    expect(warnings).toEqual([]);
+  });
+
+  it('returns null and warns for a GEOID that matches nothing, rather than falling back to the name', () => {
+    const warnings: string[] = [];
+    expect(resolveSeed({ town: 'Livingston', state: 'NJ', geoid: '9999999999' }, census, warnings)).toBeNull();
+    expect(warnings).toHaveLength(1);
+  });
+
+  it('matches the name within the seed\'s state only', () => {
+    expect(resolveSeed({ town: 'livingston', state: 'NJ' }, census, [])).toBe('3401341310');
+    expect(resolveSeed({ town: 'Livingston', state: 'NY' }, census, [])).toBe('3600000001');
+  });
+
+  it('warns on an ambiguous name, so the guess is never silent', () => {
+    const warnings: string[] = [];
+    resolveSeed({ town: 'Washington', state: 'NJ' }, census, warnings);
+    expect(warnings.join()).toMatch(/ambiguous/);
+  });
+
+  it('returns null for a name with no Census town', () => {
+    expect(resolveSeed({ town: 'Nowhere', state: 'NJ' }, census, [])).toBeNull();
+  });
+});
+
+describe('csv', () => {
+  it('keeps a quoted comma inside its cell and unescapes doubled quotes', () => {
+    expect(splitRow('a,"Teaneck, NJ","say ""hi""",b')).toEqual(['a', 'Teaneck, NJ', 'say "hi"', 'b']);
+  });
+
+  it('skips comments and blank lines, and fills short rows with empty strings', () => {
+    expect(parseCsv('# note\r\ntown,state,notes\r\n\r\nTenafly,NJ\r\n')).toEqual([
+      { town: 'Tenafly', state: 'NJ', notes: '' },
+    ]);
+  });
+});

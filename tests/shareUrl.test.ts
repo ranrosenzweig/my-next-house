@@ -214,3 +214,49 @@ describe('hostile share link', () => {
     expect(probe.pwned).toBeUndefined();
   });
 });
+
+/**
+ * PRs #38-#39 renamed `recreation_count` -> `park_hectares` and
+ * `healthcare_index` -> `hospital_stars`, and removed `insured_rate`. Configs
+ * saved and links sent before that still carry the old keys. They must be
+ * dropped -- not resurrected as a factor every town is missing, and not carried
+ * as a cutoff the filters would enforce against a value no town has.
+ */
+describe('factor keys from before a rename', () => {
+  const OLD = ['recreation_count', 'healthcare_index', 'insured_rate'];
+  const legacy = {
+    factors: {
+      recreation_count: { mode: 'higher_better', weight: 9, min: 5 },
+      healthcare_index: { mode: 'higher_better', weight: 7, min: 3 },
+      insured_rate: { mode: 'higher_better', weight: 4, min: 95 },
+      school_quality: { mode: 'higher_better', weight: 5 },
+    },
+  };
+  const b64url = (o: unknown) =>
+    Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  const check = (config: AppConfig) => {
+    for (const key of OLD) expect(config.factors[key]).toBeUndefined();
+    expect(Object.keys(config.factors).sort()).toEqual(Object.keys(DEFAULT_CONFIG.factors).sort());
+    // The successors start at their defaults: the old weight measured something else.
+    expect(config.factors.park_hectares).toEqual(DEFAULT_CONFIG.factors.park_hectares);
+    expect(config.factors.hospital_stars).toEqual(DEFAULT_CONFIG.factors.hospital_stars);
+    // The rest of the saved config survives the stale keys around it.
+    expect(config.factors.school_quality!.weight).toBe(5);
+  };
+
+  it('drops them from stored config, keeping the rest', () => {
+    check(hydrate(JSON.stringify(legacy)));
+  });
+
+  it('drops them from an old share link, keeping the rest', () => {
+    const link = b64url({ f: { recreation_count: { w: 9, m: 5 }, healthcare_index: { w: 7 }, insured_rate: { m: 95 }, school_quality: { w: 5 } } });
+    check(applyLink(link));
+  });
+
+  it('never encodes one into a new link', () => {
+    const config = hydrate(JSON.stringify(legacy));
+    const decoded = JSON.parse(Buffer.from(encodeConfig(config), 'base64url').toString()) as { f?: object };
+    for (const key of OLD) expect(Object.keys(decoded.f ?? {})).not.toContain(key);
+  });
+});
