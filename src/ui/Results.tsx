@@ -8,6 +8,9 @@ import { TownMap } from './TownMap';
 
 const PAGE_SIZES = [10, 25, 50, 100] as const;
 
+/** The factor a buyer cannot do without; a town ranked without it is flagged. */
+const PRICE = 'median_home_price';
+
 /** Which setting each exclusion is attributed to, in the words the UI uses. */
 const FILTER_LABEL: Record<string, string> = {
   maxCommuteMinutes: 'max commute',
@@ -69,6 +72,8 @@ export function Results({
   );
   const setPage = (next: number) => onUi({ page: next });
   const factorKeys = Object.keys(config.factors);
+  // A missing price is flagged only while price counts: at weight 0 it moves no score.
+  const priceWeighted = (config.factors[PRICE]?.weight ?? 0) > 0;
 
   // Which rows have their score breakdown open. Transient local state, not
   // persisted: this is exploration, not a saved preference, and a stale
@@ -304,7 +309,6 @@ export function Results({
                 {factorKeys.map((key) => (
                   <col key={key} className="c-factor" />
                 ))}
-                <col className="c-cov" />
               </colgroup>
               <thead>
                 <tr>
@@ -313,7 +317,7 @@ export function Results({
                   <Th label="County" sortKey="county" sort={sort} onSort={toggleSort} />
                   <Th
                     label="Score"
-                    title="Weighted average of each factor's percentile rank among the towns matching your filters — not an absolute rating"
+                    title="Weighted average of each factor's percentile rank among the towns matching your filters — not an absolute rating. The line beneath is the share of your weight actually measured for that town."
                     sortKey="score"
                     sort={sort}
                     onSort={toggleSort}
@@ -330,14 +334,6 @@ export function Results({
                       numeric
                     />
                   ))}
-                  <Th
-                    label="Cov."
-                    title="Share of factor weight actually measured"
-                    sortKey="coverage"
-                    sort={sort}
-                    onSort={toggleSort}
-                    numeric
-                  />
                 </tr>
               </thead>
               <tbody>
@@ -396,6 +392,20 @@ export function Results({
                         <td className="county-cell">{t.county?.replace(/ County$/, '') ?? '—'}</td>
                         <td>
                           <ScoreMeter score={t.score} />
+                          {/* Beside the score rather than in a last column: a
+                              phone never scrolled that far, and a #1 ranked
+                              without its price read as confident as one with. */}
+                          <div className="score-sub">
+                            <Coverage value={t.coverage} />
+                            {priceWeighted && !Number.isFinite(t.values[PRICE] ?? null) && (
+                              <span
+                                className="flag"
+                                title="No home value for this town: price is left out of its score, and the max-price filter cannot exclude it"
+                              >
+                                no price
+                              </span>
+                            )}
+                          </div>
                         </td>
                         {factorKeys.map((key) => (
                           <td key={key} className="numeric">
@@ -405,14 +415,11 @@ export function Results({
                             />
                           </td>
                         ))}
-                        <td className="numeric">
-                          <Coverage value={t.coverage} />
-                        </td>
                       </tr>
                       {open && (
                         <tr className="why-row">
                           <td />
-                          <td id={`why-${t.geoid}`} colSpan={factorKeys.length + 4}>
+                          <td id={`why-${t.geoid}`} colSpan={factorKeys.length + 3}>
                             <ScoreBreakdown town={t} config={config} />
                           </td>
                         </tr>
@@ -696,7 +703,8 @@ function Coverage({ value }: { value: number }) {
       <span className="dot" aria-hidden="true">
         {full ? '●' : '◐'}
       </span>
-      {Math.round(value * 100)}%
+      {/* One literal: "measured" names the figure now that no column header does. */}
+      {`${Math.round(value * 100)}% measured`}
     </span>
   );
 }
