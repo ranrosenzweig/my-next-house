@@ -242,6 +242,13 @@ describeWithData('Results', () => {
     expect(html).toContain('not an absolute rating');
   });
 
+  it('explains the coverage line and the flags in visible text, not only in titles', () => {
+    // A `title` never shows on a touch screen or to a keyboard user.
+    const note = html.match(/<p class="score-note">.*?<\/p>/s)?.[0] ?? '';
+    expect(note).toContain('how much of your weighting was measured');
+    expect(note).toContain('is not excluded by those filters');
+  });
+
   it('keeps the score caveat unfragmented by the server renderer', () => {
     const note = html.match(/<p class="score-note">.*?<\/p>/s)?.[0] ?? '';
     expect(note).not.toContain('<!-- -->');

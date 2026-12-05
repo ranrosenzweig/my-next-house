@@ -288,7 +288,9 @@ export const Results = memo(function Results({
           // One template literal: adjacent JSX expressions get split by comment
           // markers in the server renderer, fragmenting the sentence.
           <p className="score-note">
-            {`Scores are relative. Each town is ranked against the ${towns.length.toLocaleString()} that match your filters, so 10 is the best of these — not an absolute rating. Change a filter or a cutoff and every score moves.`}
+            {/* Said here, in text, rather than only in `title`s: a tooltip
+                never shows on a touch screen or to a keyboard. */}
+            {`Scores are relative. Each town is ranked against the ${towns.length.toLocaleString()} that match your filters, so 10 is the best of these — not an absolute rating. Change a filter or a cutoff and every score moves. Under each score is how much of your weighting was measured for that town. A flag such as “no price” names a factor most towns have but this one lacks: it is left out of that score, and a town missing its price or commute is not excluded by those filters.`}
           </p>
         )}
 
