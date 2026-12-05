@@ -31,6 +31,22 @@ const DETAIL = `https://api.census.gov/data/${ACS_YEAR}/acs/acs5`;
 const STATES = { NJ: '34', NY: '36' } as const;
 export type StateCode = keyof typeof STATES;
 
+/**
+ * Census places dropped before anything else runs, by GEOID, with the reason.
+ *
+ * New York city is one NY place spanning five counties, so it arrived as a
+ * single "town" of 8.5M people with county null and every centroid-based factor
+ * (commute, amenities, parks) measured around one point in Brooklyn. It ranked
+ * #2 of 312 on defaults. A buyer comparing suburbs cannot act on that row.
+ * Splitting it into the five boroughs (counties 36005/36047/36061/36081/36085)
+ * would need a county ACS pull, county centroids, a borough price source (Zillow's
+ * city file has only "New York") and a school roll-up across 32 geographic
+ * districts -- and commute-to-Manhattan is degenerate for Manhattan itself.
+ */
+export const EXCLUDED_GEOIDS: ReadonlyMap<string, string> = new Map([
+  ['3651000', 'New York city: five-county city, not a suburb; boroughs not yet modelled'],
+]);
+
 /** Census jargon for "no estimate". Must never be read as a real number. */
 const NULL_SENTINEL = -666666666;
 
@@ -358,7 +374,9 @@ async function main() {
 
   const census = (
     await Promise.all(states.map(async (state) => (await fetchState(state)).map((r) => ({ ...r, state }))))
-  ).flat();
+  )
+    .flat()
+    .filter((c) => !EXCLUDED_GEOIDS.has(c.geoid));
 
   const centroids = new Map<string, { lat: number; lon: number }>();
   for (const state of states) {
@@ -457,7 +475,8 @@ async function main() {
   writeFileSync(OUT, JSON.stringify({ generated: new Date().toISOString(), towns }, null, 0));
 
   const njCount = towns.filter((t) => t.state === 'NJ').length;
-  console.log(`towns:     ${towns.length} (NJ ${njCount} / NY ${towns.length - njCount})`);
+  console.log(`towns:     ${towns.length} (NJ ${njCount} / NY ${towns.length - njCount}), ` +
+    `${EXCLUDED_GEOIDS.size} excluded: ${[...EXCLUDED_GEOIDS.values()].join('; ')}`);
   console.log(`county:    ${pctOf(towns.filter((t) => t.county !== null).length, towns.length)} resolved ` +
     `(NY straddlers left null)`);
   console.log(`curated:   ${seedByGeoid.size}/${curated.length} seed rows resolved to a Census town`);
