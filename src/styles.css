@@ -468,8 +468,8 @@ button.linky {
   border: 1px solid var(--baseline); border-radius: 7px;
   background: var(--surface); color: var(--text-primary);
 }
-.pager button:hover:not(:disabled) { background: var(--accent-wash); border-color: var(--meter); }
-.pager button:disabled { opacity: 0.35; cursor: default; }
+.pager button:hover:not([aria-disabled='true']) { background: var(--accent-wash); border-color: var(--meter); }
+.pager button[aria-disabled='true'] { opacity: 0.35; cursor: default; }
 
 /* --- factor documentation ------------------------------------------------- */
 .panel-title { font-size: 15px; margin: 0 0 12px; letter-spacing: -0.01em; }
