@@ -42,7 +42,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       label: 'Schools', short: 'Schools',
       description:
         'The share of students scoring proficient on state tests — the closest public read on how good the local schools are.',
-      source: 'EDFacts SY2017-18 — measured (% proficient)', verified: '2026-07-18',
+      source: 'NJSLA and NYSED 2024-25, grades 3-8 — measured (% proficient); NY opt-outs read some districts ~4 pts low', verified: '2026-12-11',
     },
     jewish_community: {
       mode: 'higher_better', weight: 3,

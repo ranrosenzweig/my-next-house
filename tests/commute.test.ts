@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { westOfHudson as amenitiesWest } from '../scripts/amenities';
 import { bestVia, type Station, timesToTerminal, westOfHudson as commuteWest } from '../scripts/commute';
 import { westOfHudson as recreationWest } from '../scripts/recreation';
-import { fetchSubject, parseProficiency } from '../scripts/schools';
+import { fetchSubject } from '../scripts/schools';
 
 const station = (lat: number, lon: number, minutes: number, terminal = false): Station =>
   ({ name: `${lat},${lon}`, lat, lon, minutes, feed: 'test', mode: 'train', ...(terminal ? { terminal } : {}) });
@@ -110,22 +110,15 @@ describe('timesToTerminal', () => {
   });
 });
 
-describe('parseProficiency: EDFacts suppressed bands', () => {
-  it('reads a band as its midpoint and a bound at its edge', () => {
-    expect(parseProficiency('55-59')).toBe(57);
-    expect(parseProficiency('GE50')).toBe(50);
-    expect(parseProficiency('lt10')).toBe(10);
-    expect(parseProficiency(' 72.5 ')).toBe(72.5);
+describe('vendored 2024-25 school file', () => {
+  // The committed copy is the only source for the heaviest factor; the NY
+  // original is a 1.6 GB Access database. A bad trim would quietly empty it.
+  it('keeps math for a district whose state total is suppressed for Regents takers', () => {
+    // Scarsdale's MATH3_8 is "s": its strong 8th-graders sit Regents. Read
+    // from that total it would drop out; summed per grade it is the top tier.
+    expect(fetchSubject('math').get('3625950')).toBeGreaterThan(85);
   });
 
-  it('leaves suppressed or unparseable cells null rather than zero', () => {
-    for (const raw of ['', 'PS', '*', 'n/a', '-1']) expect(parseProficiency(raw)).toBeNull();
-  });
-});
-
-describe('vendored EDFacts files', () => {
-  // ed.gov answers 403 for the originals now, so these committed copies are the
-  // only source for the schools factor. A bad trim would quietly empty it.
   it.each(['math', 'rla'] as const)('%s covers NJ and NY districts', (subject) => {
     const byLea = fetchSubject(subject);
     const leas = [...byLea.keys()];
