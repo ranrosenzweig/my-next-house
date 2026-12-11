@@ -533,7 +533,7 @@ async function main() {
     if (rent?.source === 'zori') zoriHits++;
     else if (zoriRent !== null && rent) zoriRejected++;
 
-    // Likewise EDFacts supersedes the curated letter-grade stand-in.
+    // Likewise measured test scores supersede the curated letter-grade stand-in.
     const school = schools.byTown.get(row.geoid);
     if (school !== undefined) values.school_quality = school;
 
@@ -589,7 +589,7 @@ async function main() {
     `${zoriRejected} ZORI values rejected as off ACS by >${ZORI_GUARD}x, ` +
     `${pct(towns, 'median_rent')} with any rent`);
   console.log(`schools:   ${pctOf(schools.districtsResolved, towns.length)} in a district, ` +
-    `${pctOf(schools.matchedEdfacts, towns.length)} with EDFacts scores (SY2017-18)`);
+    `${pctOf(schools.matchedEdfacts, towns.length)} with state test scores (2024-25)`);
   console.log(`commute:   ${commute.stationCount.train} rail stops, ${commute.stationCount.bus} bus stops`);
   console.log(`coverage:  income ${pct(towns, 'household_income')}, ` +
     `price ${pct(towns, 'median_home_price')}, schools ${pct(towns, 'school_quality')}`);

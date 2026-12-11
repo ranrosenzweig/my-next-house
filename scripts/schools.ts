@@ -1,5 +1,6 @@
 /**
- * School quality per town, from federal EDFacts assessment results.
+ * School quality per town, from state assessment results for 2024-25: percent
+ * proficient in grades 3-8, the mean of math and reading.
  *
  * Two joins have to work:
  *
@@ -9,16 +10,17 @@
  *  2. school district -> proficiency, via NCES LEAID. TIGERweb's district GEOID
  *     *is* the LEAID, which was verified against EDFacts before relying on it.
  *
- * Vintage: SY2017-18. It is the last pre-COVID year EDFacts published in this
- * form. SY2020-21 exists and is newer, but testing that year had wildly uneven
- * participation across districts, which biases cross-district comparison in
- * ways that cannot be corrected for. Relative standing between districts is
- * stable over time, and relative standing is what a ranking needs.
+ * Validated against the EDFacts SY2017-18 figures this replaced: district rank
+ * agreement 0.90 (NJ) and 0.80 (NY); against the 11 researched towns, Spearman
+ * 0.876, the same as SY2017-18. The two states fell by similar amounts (-2.7 /
+ * -1.8 pts), so they stay comparable on one percentile scale. Known limit: in
+ * NY test opt-outs run high in places -- 153 districts under 80% participation
+ * read about 4 pts low.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { splitRow } from './csv';
+import { parseCsv } from './csv';
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; my-next-house/0.1)' };
 const TIGER_SCHOOL =
@@ -28,49 +30,25 @@ const TIGER_SCHOOL =
 const LAYERS = [0, 2, 1] as const;
 
 /**
- * EDFacts suppresses small cells as a band ("55-59", "GE50", "LT50") instead of
- * a number. The midpoint is the honest reading of a band; a bound is taken at
- * its edge. Anything unparseable stays null rather than becoming a zero.
+ * District proficiency, vendored and keyed by LEAID. Built once from:
+ *  - NJ: NJSLA 2024-25 per-grade spreadsheets (nj.gov/education/assessment/
+ *    results/reports/2425/), "District Total" / "All Students" rows; proficient
+ *    = levels 4+5, weighted by valid scores over grades 3-8.
+ *  - NY: NYSED report card database SRC2025 (data.nysed.gov), YEAR=2025,
+ *    district rows. Reading = ELA3_8. Math = MATH3-5 plus Combined6-8Math, summed
+ *    per grade: the state's MATH3_8 total is suppressed wherever advanced
+ *    students sit Regents instead (Scarsdale), and Combined counts them.
+ * The state district codes map to LEAID through EDFacts' ST_LEAID column.
  */
-export function parseProficiency(raw: string): number | null {
-  const v = raw.trim();
-  if (!v) return null;
-  if (/^\d+(\.\d+)?$/.test(v)) return Number(v);
-
-  const band = v.match(/^(\d+)-(\d+)$/);
-  if (band) return (Number(band[1]) + Number(band[2])) / 2;
-
-  const bound = v.match(/^(GE|GT|LE|LT)(\d+)$/i);
-  if (bound) return Number(bound[2]);
-
-  return null;
-}
-
-/**
- * The EDFacts files, vendored. ed.gov began answering HTTP 403 for them, so a
- * fresh clone could not build the app's heaviest factor. SY2017-18 is fixed, so
- * a committed copy never goes stale. Trimmed to what this reads -- NJ and NY
- * rows; STNAM, LEAID, LEANM and ALL_*PCTPROF_1718 -- from the originals at
- * https://www2.ed.gov/about/inits/ed/edfacts/data-files/{math,rla}-achievement-lea-sy2017-18.csv
- */
-const VENDOR = join('data', 'vendor');
+const VENDOR_FILE = join('data', 'vendor', 'schools_2425_njny.csv');
 
 /** District LEAID -> percent proficient, for one subject. */
 export function fetchSubject(subject: 'math' | 'rla'): Map<string, number> {
-  const text = readFileSync(join(VENDOR, `edfacts_${subject}_1718_njny.csv`), 'utf8');
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  const header = splitRow(lines[0]!);
-  const iState = header.indexOf('STNAM');
-  const iLea = header.indexOf('LEAID');
-  const iPct = header.findIndex((h) => /^ALL_(MTH|RLA)00PCTPROF_1718$/.test(h));
-  if (iPct < 0) throw new Error(`no ALL_*PCTPROF column in ${subject} file`);
-
+  const column = subject === 'math' ? 'MATH_PCTPROF' : 'RLA_PCTPROF';
   const out = new Map<string, number>();
-  for (const line of lines.slice(1)) {
-    const row = splitRow(line);
-    if (row[iState] !== 'NEW JERSEY' && row[iState] !== 'NEW YORK') continue;
-    const pct = parseProficiency(row[iPct] ?? '');
-    if (pct !== null) out.set(row[iLea]!, pct);
+  for (const row of parseCsv(readFileSync(VENDOR_FILE, 'utf8'))) {
+    // Blank = suppressed for privacy; it stays null, never zero.
+    if (row[column]) out.set(row.LEAID!, Number(row[column]));
   }
   return out;
 }

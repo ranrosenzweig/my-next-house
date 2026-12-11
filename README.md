@@ -50,7 +50,7 @@ Census key stays in Node and never reaches the bundle.
 | Population, income | Census ACS B01003 / B19013 | measured |
 | Map coordinates | Census TIGERweb centroids | measured — 100% |
 | Home price | Zillow ZHVI research CSVs | measured — 55% |
-| Schools | EDFacts assessments SY2017-18 | measured — 99% |
+| Schools | NJSLA and NYSED state tests 2024-25, grades 3-8 | measured — 99% |
 | Commute — train | GTFS (NJT, Metro-North, LIRR, PATH) | measured — 100% |
 | Commute — bus | GTFS (NJ Transit only) | measured — NJ-focused |
 | Commute — car | distance estimate, not routed | **estimate** |
@@ -65,14 +65,24 @@ with none of the restrictions their site terms place on scraping. It covers
 larger municipalities, hence 55%. Where ZHVI has no match, the curated seed
 price is used as a fallback.
 
-### Why schools use SY2017-18
+### Why schools use the states' own 2024-25 results
 
-EDFacts publishes SY2015-16, 2016-17, 2017-18, and 2020-21; the years between
-and after are not available in this form. SY2020-21 is newer but testing that
-year had wildly uneven participation across districts, which biases
-cross-district comparison in ways that cannot be corrected. SY2017-18 is the
-last pre-COVID year, and relative standing between districts is stable over
-time — which is what a *ranking* needs.
+Federal EDFacts files past SY2020-21 sit on ed.gov, which refuses automated
+downloads, and SY2020-21 itself had wildly uneven COVID-era participation. The
+states publish current results: NJ as NJSLA spreadsheets, NY as its report-card
+database. Both are trimmed to one district file in `data/vendor/`.
+
+Checked against the SY2017-18 EDFacts figures they replaced: district rank
+agreement **0.90** in NJ and **0.80** in NY; against the 11 researched towns,
+Spearman **0.876**, unchanged. Both states fell by similar amounts (−2.7 / −1.8
+points), so one percentile scale across them still holds. Two NY traps:
+
+- **Regents takers.** Strong 8th-graders sit the Algebra Regents, so the
+  state's grades 3-8 math total is suppressed for districts like Scarsdale.
+  Math is summed per grade, using the "Combined" grades 6-8 rows that count them.
+- **Opt-outs.** 153 NY districts tested under 80% of students; they read about
+  4 points low. Their *ranking* is as stable as the rest (0.78 both), so this
+  shifts a few towns slightly rather than reordering them.
 
 Two joins make this work, both verified before being relied on:
 
@@ -81,9 +91,8 @@ Two joins make this work, both verified before being relied on:
 2. **District → proficiency**, by NCES `LEAID`. TIGERweb's district `GEOID` *is*
    the LEAID.
 
-About 21% of EDFacts values are privacy-suppressed bands (`"55-59"`) rather than
-exact numbers. A band is read as its midpoint; a bound (`GE50`) at its edge;
-anything unparseable stays null rather than becoming a zero.
+Privacy-suppressed cells are left blank in the vendored file and stay null
+rather than becoming a zero.
 
 ### Why commute is modelled from GTFS, not Census
 
@@ -294,7 +303,7 @@ curated row to pin it exactly.
 
 | Command | Does |
 |---|---|
-| `npm run pipeline` | Fetch Census, TIGERweb, Zillow, EDFacts, GTFS, OSM + merge curated data → `public/data/towns.json` |
+| `npm run pipeline` | Fetch Census, TIGERweb, Zillow, GTFS, OSM + merge curated data → `public/data/towns.json` |
 | `npm run dev` | Dev server |
 | `npm test` | Scoring, share-URL, property-tax, render and UI-state tests |
 | `npm run build` | Check `towns.json` is present, typecheck, build to `dist/` |

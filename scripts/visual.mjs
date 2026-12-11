@@ -155,7 +155,8 @@ await page.selectOption('.page-size select', '50');
 // sits elsewhere. Nothing but a browser fires the Leaflet click, so the suite
 // cannot see this at all.
 const beforeClick = await page.$$eval('tbody tr.selected', (r) => r.length);
-await page.locator('.leaflet-interactive').first().click();
+// The last pin is painted on top, so no neighbouring pin can cover it.
+await page.locator('.leaflet-interactive').last().click();
 await page.waitForTimeout(300);
 const afterClick = await page.$$eval('tbody tr.selected', (r) => r.length);
 check(
