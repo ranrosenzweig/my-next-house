@@ -1,6 +1,6 @@
 # my-next-house
 
-Ranks NJ and NY towns against your own weighted criteria — schools, community,
+Ranks NJ and NY towns against your own weighted criteria — schools,
 commute, price, property tax, walkability, green space, hospital quality — to narrow
 down where to buy.
 
@@ -28,7 +28,7 @@ Three factor modes:
 
 | Mode | Meaning |
 |---|---|
-| `higher_better` | more is better — schools, community |
+| `higher_better` | more is better — schools, green space |
 | `lower_better` | less is better — commute, property tax |
 | `target` | closest to your target wins — home price |
 
@@ -57,7 +57,6 @@ Census key stays in Node and never reaches the bundle.
 | Property tax rate | NJ Div. of Taxation 2024 effective rates; NY from Census ACS | measured — NJ exact, NY validated ±0.18 pts |
 | Walkable amenities | OpenStreetMap POIs within 1.5 km | measured — commutable region only (37%) |
 | Green space | OpenStreetMap park and protected-area hectares within 3 km | measured — commutable region only (36%) |
-| Jewish community | Berman Jewish DataBank | **curated — no API exists** |
 | Hospital quality | CMS Care Compare star ratings | measured — 100%; matches researched scores ~0.7 |
 
 ZHVI is Zillow's published **market research**, not listing data — free bulk CSVs
@@ -143,8 +142,8 @@ Known limits:
   within walking distance of it.
 
 Curated values live in [`data/curated/towns.csv`](data/curated/towns.csv) and
-cover 11 seed towns. Everything else is scored on measured factors alone and
-flagged as low coverage.
+cover 11 seed towns. They are the ground truth each source is checked against,
+and a fallback where a measured value is missing.
 
 ### Walkable amenities
 
@@ -275,14 +274,6 @@ storm surge sits under a separate hurricane hazard, so its flood figure is
 almost all riverine. It ranked hilltop Kinnelon above Long Beach NY and Freeport.
 FEMA's flood-zone maps (share of each town in the 100-year zone, surge zones
 included) are the right source; not yet built.
-
-### Why Jewish community is hand-curated
-
-An OpenStreetMap synagogue-density proxy was tested and **ranks towns
-backwards** — it finds 4 synagogues in Jersey City (~3% Jewish) and 1 in
-Livingston (~43%), because OSM's coverage is sparse and uneven. A wrong value on
-a heavily weighted factor is worse than a missing one, so this factor stays
-manual and unmeasured towns report it as unknown.
 
 ## Geography notes
 

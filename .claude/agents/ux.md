@@ -36,7 +36,7 @@ From that:
 
 Factors here differ enormously in trustworthiness, and the UI must not flatten
 that. Train commute is validated schedule data; car is a distance estimate off by
-~18 minutes; bus covers NJ only. Jewish community is hand-entered for 11 towns.
+~18 minutes; bus covers NJ only.
 
 - Every factor's `source:` string states provenance **and** confidence, and is
   rendered beside its slider. Keep it honest when you touch it.

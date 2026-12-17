@@ -4,9 +4,8 @@ import { COMMUTE_MODES } from '../core/types';
 
 /**
  * Below this share of the candidate set a factor cannot meaningfully order it,
- * whatever its weight. `jewish_community` is measured for 11 of ~312 towns --
- * dragging it to maximum leaves the top of the ranking untouched, and without
- * this the only visible explanation was the word "curated".
+ * whatever its weight: dragging it to maximum leaves the top of the ranking
+ * untouched, and without this nothing on screen would explain why.
  */
 export const THIN_COVERAGE = 0.25;
 

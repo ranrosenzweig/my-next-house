@@ -235,7 +235,7 @@ function initialRowsPerPage(): number {
  * A first visit on a narrow screen starts with the weights panel closed.
  *
  * Stacked below 640px, the open panel is three screens tall and the ranking it
- * explains sits below all of it. Its summary line ("Default · 9 of 10 weighted")
+ * explains sits below all of it. Its summary line ("Default · 8 of 9 weighted")
  * still shows what shapes the ranking. Keyed on width, not pointer: it is the
  * stacked layout, not the finger, that makes it tall. Like the row count, a
  * stored config or a share link wins.

@@ -420,9 +420,7 @@ async function fetchNyPlaceCounty(): Promise<Map<string, string>> {
   return byGeoid;
 }
 
-const CURATED_NUMERIC = [
-  'school_quality', 'jewish_community', 'commute_minutes', 'median_home_price',
-] as const;
+const CURATED_NUMERIC = ['school_quality', 'commute_minutes', 'median_home_price'] as const;
 
 /**
  * Resolve one curated row to exactly one Census town.

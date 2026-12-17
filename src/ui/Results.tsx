@@ -67,8 +67,8 @@ export const Results = memo(function Results({
   const factorKeys = Object.keys(config.factors);
   /**
    * Factors whose absence is news: weighted, and measured for most towns. A
-   * gap in one of these is flagged; a gap in a thin factor (Jewish community,
-   * 11 of ~312) is the norm, and warning on it lit nearly every row amber.
+   * gap in one of these is flagged; a gap in a thin factor is
+   * the norm, and warning on it would light nearly every row amber.
    * At weight 0 a gap moves no score, so it is not flagged either.
    */
   const commonKeys = useMemo(
