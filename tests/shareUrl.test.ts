@@ -22,7 +22,7 @@ function tuned(): AppConfig {
       ...DEFAULT_CONFIG.factors,
       school_quality: { ...DEFAULT_CONFIG.factors.school_quality!, weight: 5, min: 60 } as FactorSpec,
       median_home_price: { ...DEFAULT_CONFIG.factors.median_home_price!, target: 750_000 } as FactorSpec,
-      jewish_community: { ...DEFAULT_CONFIG.factors.jewish_community!, weight: 0 } as FactorSpec,
+      household_income: { ...DEFAULT_CONFIG.factors.household_income!, weight: 0 } as FactorSpec,
     },
   };
 }

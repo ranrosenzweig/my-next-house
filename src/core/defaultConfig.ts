@@ -3,8 +3,8 @@ import type { AppConfig } from './types';
 /**
  * Default weights and search limits.
  *
- * `source` is shown in the settings UI so it is always visible which factors
- * rest on real measurements and which are still hand-seeded.
+ * `source` is shown in the settings UI so it is always visible what each factor
+ * rests on.
  */
 export const DEFAULT_CONFIG: AppConfig = {
   search: {
@@ -12,10 +12,9 @@ export const DEFAULT_CONFIG: AppConfig = {
     minPopulation: 5_000,
     maxHomePrice: 1_500_000,
     /**
-     * 0.5. The one hand-seeded factor (Jewish community) carries 3 of the 15
-     * weight and exists for 11 towns, so a fully measured discovered town tops
-     * out at 0.8 -- and one without a Zillow price at about 0.67. A higher floor
-     * would hide much of what discovery finds.
+     * 0.5. Half the weight must rest on real figures before a town is ranked.
+     * Nearly every town within the default limits is fully measured, so this
+     * mostly guards searches widened past the region the OSM factors cover.
      */
     minCoverage: 0.5,
     /** Train only by default — it is the mode with real, validated schedule data. */
@@ -43,13 +42,6 @@ export const DEFAULT_CONFIG: AppConfig = {
       description:
         'The share of students scoring proficient on state tests — the closest public read on how good the local schools are.',
       source: 'NJSLA and NYSED 2024-25, grades 3-8 — measured (% proficient); NY opt-outs read some districts ~4 pts low', verified: '2026-12-11',
-    },
-    jewish_community: {
-      mode: 'higher_better', weight: 3,
-      label: 'Jewish community', short: 'Jewish',
-      description:
-        'How established the local Jewish community is — synagogues, day schools, and kosher amenities — compiled by hand where no dataset exists.',
-      source: 'curated — no API exists',
     },
     commute_minutes: {
       mode: 'lower_better', weight: 2,
@@ -145,7 +137,6 @@ export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
   school_quality: (v) => `${v.toFixed(0)}%`,
   amenity_count: (v) => v.toFixed(0),
   park_hectares: (v) => `${v.toFixed(0)} ha`,
-  jewish_community: (v) => `${v.toFixed(0)}%`,
   commute_minutes: (v) => `${v.toFixed(0)} min`,
   // Grouped, so a $1M town reads "$1,000k" rather than "$1000k" -- with the
   // default $1.5M ceiling a good share of towns land in four figures here.
@@ -171,7 +162,6 @@ export const FACTOR_FORMAT: Record<string, (v: number) => string> = {
  */
 export const FACTOR_CUTOFF: Record<string, { suffix: string; step: number; scale: number }> = {
   school_quality: { suffix: '%', step: 5, scale: 1 },
-  jewish_community: { suffix: '%', step: 5, scale: 1 },
   amenity_count: { suffix: '', step: 10, scale: 1 },
   park_hectares: { suffix: 'ha', step: 25, scale: 1 },
   hospital_stars: { suffix: '★', step: 1, scale: 1 },

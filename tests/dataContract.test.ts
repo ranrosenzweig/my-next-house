@@ -27,11 +27,9 @@ const READ_KEYS = new Set([...Object.keys(DEFAULT_CONFIG.factors), ...Object.val
 
 describe.skipIf(!hasData)('towns.json carries the keys the scorer reads', () => {
   it('has a value for every measured factor in a real share of towns', () => {
-    for (const [key, spec] of Object.entries(DEFAULT_CONFIG.factors)) {
+    for (const key of Object.keys(DEFAULT_CONFIG.factors)) {
       if (key === 'commute_minutes') continue; // derived in the browser from the modes below
-      // Curated factors cover only the researched towns; measured ones must reach far wider.
-      const floor = spec.source.startsWith('curated') ? 1 / towns.length : 0.25;
-      expect([key, measured(key) >= floor]).toEqual([key, true]);
+      expect([key, measured(key) >= 0.25]).toEqual([key, true]);
     }
   });
 

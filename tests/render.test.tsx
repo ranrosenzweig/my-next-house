@@ -48,6 +48,13 @@ const townsWithGaps = allTowns.map((t) =>
   stripped.has(t.geoid) ? { ...t, values: { ...t.values, median_home_price: null } } : t,
 );
 
+// Every weighted factor covers most default candidates, so thin one out -- kept
+// only on the 11 researched towns -- to keep the thin-factor warnings exercised.
+const thinned = allTowns.map((t) =>
+  t.notes ? t : { ...t, values: { ...t.values, amenity_count: null } },
+);
+const thinRanked = hasData ? rankTowns(thinned, DEFAULT_CONFIG) : [];
+
 const describeWithData = hasData
   ? describe
   : describe.skip; // run `npm run pipeline` first
@@ -99,7 +106,7 @@ describeWithData('Results', () => {
 
   it('surfaces curated research notes on the towns that have them', () => {
     // The seeded towns no longer land on page 1, so render just those.
-    const seeded = ranked.filter((t) => t.values.jewish_community !== null);
+    const seeded = ranked.filter((t) => t.notes);
     const seededHtml = renderToString(
       <Results
         towns={seeded}
@@ -315,10 +322,20 @@ describeWithData('Results', () => {
   });
 
   it('turns coverage amber only for a row whose gap it names', () => {
-    // Almost no town has the curated Jewish-community figure, so "partial" was
-    // amber on ~95% of rows and stopped reading as a warning. Amber is kept for
-    // a gap in a factor most towns have, and a flag beside it names that gap.
-    const subs = html.match(/<div class="score-sub">.*?<\/div>/g) ?? [];
+    // With a thin factor, "partial" was amber on ~95% of rows and stopped
+    // reading as a warning. Amber is kept for a gap in a factor most towns
+    // have, and a flag beside it names that gap.
+    const thinHtml = renderToString(
+      <Results
+        towns={thinRanked}
+        config={DEFAULT_CONFIG}
+        exclusions={exclusions}
+        totalTowns={allTowns.length}
+        onUi={noop}
+        onOpenSettings={noop}
+      />,
+    );
+    const subs = thinHtml.match(/<div class="score-sub">.*?<\/div>/g) ?? [];
     expect(subs.length).toBeGreaterThan(0);
     for (const sub of subs) {
       expect(sub.includes(' warn"')).toBe(sub.includes('class="flag"'));
@@ -350,6 +367,17 @@ describeWithData('Results', () => {
 });
 
 describeWithData('FactorWeights', () => {
+  const thinHtml = renderToString(
+    <FactorWeights
+      config={DEFAULT_CONFIG}
+      towns={thinRanked}
+      onWeight={noop}
+      onMin={noop}
+      onUi={noop}
+      onCommuteModes={noop}
+      profileActions={{ onSwitch: noop, onAdd: noop, onRename: noop, onDelete: noop }}
+    />,
+  );
   const html = renderToString(
     <FactorWeights
       config={DEFAULT_CONFIG}
@@ -367,8 +395,7 @@ describeWithData('FactorWeights', () => {
     expect(sliders).toBe(Object.keys(DEFAULT_CONFIG.factors).length);
   });
 
-  it('shows each factor its data source, so curated vs measured is visible', () => {
-    expect(html).toContain('no API exists');
+  it('shows each factor its data source', () => {
     expect(html).toContain('measured');
   });
 
@@ -395,20 +422,19 @@ describeWithData('FactorWeights', () => {
   });
 
   it('flags a weighted factor measured for almost none of the candidates', () => {
-    // jewish_community carries weight 3 -- joint-highest -- on ~11 of 312 towns.
-    const seeded = ranked.filter((t) => t.values.jewish_community !== null).length;
-    expect(seeded / ranked.length).toBeLessThan(0.25);
-    expect(html).toContain(
-      `only ${seeded.toLocaleString()} of ${ranked.length.toLocaleString()} towns`,
+    const seeded = thinRanked.filter((t) => t.values.amenity_count !== null).length;
+    expect(seeded / thinRanked.length).toBeLessThan(0.25);
+    expect(thinHtml).toContain(
+      `only ${seeded.toLocaleString()} of ${thinRanked.length.toLocaleString()} towns`,
     );
     // The count alone leaves the consequence to be inferred.
-    expect(html).toContain('too few to move the ranking');
-    expect(html).toContain('factor-measured thin');
+    expect(thinHtml).toContain('too few to move the ranking');
+    expect(thinHtml).toContain('factor-measured thin');
   });
 
   it('warns in words, not colour alone', () => {
     // The class is reinforcement; strip it and the sentence must still warn.
-    expect(html.replace(/factor-measured thin/g, '')).toMatch(/only [\d,]+ of [\d,]+ towns/);
+    expect(thinHtml.replace(/factor-measured thin/g, '')).toMatch(/only [\d,]+ of [\d,]+ towns/);
   });
 
   it('counts cutoffs in the summary, not just weights', () => {
@@ -524,13 +550,13 @@ describeWithData('FactorWeights', () => {
       ...DEFAULT_CONFIG,
       factors: {
         ...DEFAULT_CONFIG.factors,
-        jewish_community: { ...DEFAULT_CONFIG.factors.jewish_community!, weight: 0 },
+        amenity_count: { ...DEFAULT_CONFIG.factors.amenity_count!, weight: 0 },
       },
     };
     const off = renderToString(
       <FactorWeights
         config={zeroed}
-        towns={ranked}
+        towns={thinRanked}
         onWeight={noop}
         onMin={noop}
         onUi={noop}
@@ -649,8 +675,8 @@ describeWithData('Glossary', () => {
   });
 
   it('shows no verified badge for a source that has not been checked', () => {
-    // Jewish community is curated with no API; it must not claim verification.
-    expect(DEFAULT_CONFIG.factors.jewish_community!.verified).toBeUndefined();
+    // Amenity counts were never checked against a researched column.
+    expect(DEFAULT_CONFIG.factors.amenity_count!.verified).toBeUndefined();
   });
 
   it('derives the direction from the mode rather than hand-writing it', () => {
@@ -661,7 +687,7 @@ describeWithData('Glossary', () => {
   });
 
   it('reports coverage against the same peer set the scorer used', () => {
-    const n = scored.filter((t) => Number.isFinite(t.values.jewish_community ?? null)).length;
+    const n = scored.filter((t) => Number.isFinite(t.values.median_home_price ?? null)).length;
     expect(html).toContain(
       `${n.toLocaleString()} of ${scored.length.toLocaleString()} towns have a figure`,
     );
